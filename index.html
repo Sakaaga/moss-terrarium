@@ -6,7 +6,7 @@
 </head><body>
 <noscript>このアプリにはJavaScriptが必要です。</noscript>
 <section id="home">
-  <header class="bar"><h1>苔テラリウム</h1><span class="sp"></span><button disabled title="準備中">ログイン（準備中）</button></header>
+  <header class="bar"><h1>苔テラリウム</h1><button id="btnList">作品一覧</button><button id="btnNotice">お知らせ<span id="nBadge" class="badge" hidden></span></button><span class="sp"></span><div id="login" data-tsukutta-login></div></header>
   <main>
     <button id="btnNew" class="primary big">新しく作る</button>
     <h2>自分の作品</h2>
@@ -53,7 +53,9 @@
   <nav id="dock"><button id="dMat">素材</button><button id="dUndo">戻す</button><button id="dRedo">やり直す</button><button id="dSet">設定</button></nav>
 </section>
 <dialog id="wiz"><h2 id="wizTitle"></h2><div id="wizBody"></div><div class="row"><button id="wizBack">戻る</button><button id="wizClose">キャンセル</button></div></dialog>
+<dialog id="notice"><h2 id="nTitle"></h2><div id="nBody"></div><div class="row"><button id="nClose">閉じる</button></div></dialog>
 <div id="toast" role="alert" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://tsukutta.app/sdk/v1.js" data-app-id="b4e89fc6-75b5-4ce9-84c8-c499ee2a2545"></script>
 <script src="app.js"></script>
 </body></html>

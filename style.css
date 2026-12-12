@@ -58,3 +58,6 @@ dialog{border:1px solid var(--line);border-radius:12px;max-width:420px;width:cal
   #title{flex-basis:120px}
 }
 @media (prefers-reduced-motion:no-preference){aside{transition:transform .2s}}
+.badge{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:#b3261e;color:#fff;font-size:12px;line-height:20px;text-align:center}
+.nt{border-top:1px solid var(--line);padding:8px 0}.nt h3{margin:0;font-size:15px}.nt small{color:var(--sub)}.nt p{margin:4px 0 0}
+#nBody{max-height:50vh;overflow:auto}

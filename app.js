@@ -40,6 +40,44 @@ const store={
 };
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,4000)}
 
+/* ---- Tsukutta連携（ログイン・クラウド保存） ---- */
+let cloudUser=null,cs='',cloudT=null,cidx=null,ls='saved';
+const T=()=>window.Tsukutta;
+const isNF=e=>e&&(e.code==='not_found'||/not_found/.test(String(e.message||e)));
+const ser=p=>{const{grid,...rest}=p;return JSON.stringify({...rest,g:b64(grid)})};
+function showStatus(){const e=$('#status');e.className=ls==='error'||cs==='同期エラー'?'err':'';
+ e.textContent={saving:'保存中…',saved:'保存済み',error:'保存エラー（もう一度「保存」を押してください）'}[ls]+(cloudUser&&cs?`／${cs}`:'')}
+function setStatus(s){ls=s;showStatus()}
+function cloudErr(e){console.warn(e);toast(e&&e.code==='quota_exceeded'?'クラウドの保存容量または利用回数の上限に達しました。しばらくしてからもう一度お試しください。':'クラウドに保存できませんでした。ブラウザ内には保存されています。')}
+async function getJSON(key){try{return JSON.parse(await T().storage.get(key))}catch(e){if(isNF(e))return null;throw e}}
+async function cloudIdx(){return cidx||(cidx=(await getJSON('idx'))||[])}
+const upsert=(ix,p)=>{const m=ix.find(x=>x.id===p.id);m?(m.name=p.name,m.t=p.t):ix.push({id:p.id,name:p.name,t:p.t})};
+async function cloudPush(p){if(!cloudUser||!T())return;cs='同期中';showStatus();
+ try{const ix=await cloudIdx();await T().storage.set('p/'+p.id,ser(p));upsert(ix,p);await T().storage.set('idx',JSON.stringify(ix));cs='同期済み'}
+ catch(e){cs='同期エラー';cloudErr(e)}showStatus()}
+async function cloudDel(id){if(!cloudUser||!T())return;
+ try{cidx=(await cloudIdx()).filter(m=>m.id!==id);try{await T().storage.remove('p/'+id)}catch(e){if(!isNF(e))throw e}await T().storage.set('idx',JSON.stringify(cidx))}catch(e){cloudErr(e)}}
+function scheduleCloud(){if(!cloudUser)return;cs='同期待ち';showStatus();clearTimeout(cloudT);cloudT=setTimeout(flushCloud,10000)}
+function flushCloud(){clearTimeout(cloudT);if(cloudUser&&P&&cs==='同期待ち')return cloudPush(P)}
+async function syncCloud(){if(!cloudUser||!T())return;cs='同期中';showStatus();
+ try{cidx=(await getJSON('idx'))||[];const loc=store.idx(),ids=new Set([...loc.map(m=>m.id),...cidx.map(m=>m.id)]);let up=false;
+  for(const id of ids){const l=loc.find(m=>m.id===id),c=cidx.find(m=>m.id===id);
+   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const raw=await getJSON('p/'+id);if(raw&&raw.g){raw.grid=unb64(raw.g);delete raw.g;store.put(raw)}}
+   else if(l&&(!c||l.t>c.t)){const p=store.load(id);if(p){p.thumb=l.thumb;await T().storage.set('p/'+id,ser(p));upsert(cidx,p);up=true}}}
+  if(up)await T().storage.set('idx',JSON.stringify(cidx));cs='同期済み';if(!$('#home').hidden)renderHome()}
+ catch(e){cs='同期エラー';cloudErr(e)}showStatus()}
+
+/* ---- お知らせ（自前：notices.json＋端末ごとの既読管理。Tsukuttaのお知らせは月3件の制限があるため使わない） ---- */
+let notices=[];
+const readIds=()=>{try{return JSON.parse(localStorage.getItem('mt:read')||'[]')}catch{return[]}};
+const unread=()=>notices.filter(n=>!readIds().includes(n.id));
+function badge(){const n=unread().length,b=$('#nBadge');b.textContent=n;b.hidden=!n}
+function markRead(){try{localStorage.setItem('mt:read',JSON.stringify([...new Set([...readIds(),...notices.map(n=>n.id)])]))}catch{}badge()}
+function showNotices(onlyNew){const list=onlyNew?unread():notices;$('#nTitle').textContent=onlyNew?'新しいお知らせ':'お知らせ';
+ $('#nBody').replaceChildren(...(list.length?list.map(n=>h('article',{className:'nt'},h('h3',{textContent:n.title}),h('small',{textContent:n.date}),h('p',{textContent:n.body}))):[h('p',{textContent:'お知らせはありません'})]));$('#notice').showModal()}
+async function loadNotices(){try{const r=await fetch('notices.json',{cache:'no-cache'});notices=(await r.json()).sort((a,b)=>b.date.localeCompare(a.date))}catch{notices=[]}
+ badge();if(unread().length)showNotices(true)}
+
 /* ---- 状態 ---- */
 let P=null,sel=null,view='2d',tool={k:'brush',mat:1},bs=5,mode='simple',dirty3=true;
 const SP=()=>SPAN[P.size],selObj=()=>P.objs.find(o=>o.id===sel);
@@ -58,11 +96,10 @@ function newProject(shape,size,base){const grid=new Uint8Array(G*G);
  if(base)for(let i=0;i<G*G;i++)if(inside(shape,i%G,(i/G)|0))grid[i]=5;
  return{id:uid(),name:'名称未設定',shape,size,grid,objs:[],t:Date.now()}}
 let st=null;
-function setStatus(s){const e=$('#status');e.className=s==='error'?'err':'';e.textContent={saving:'保存中…',saved:'保存済み',error:'保存エラー（もう一度「保存」を押してください）'}[s]}
 function scheduleSave(){setStatus('saving');clearTimeout(st);st=setTimeout(()=>save(false),700)}
 function thumb(){const c=h('canvas',{width:160,height:160});c.getContext('2d').drawImage(c2,0,0,160,160);return c.toDataURL('image/jpeg',.7)}
 function save(manual){clearTimeout(st);if(!P)return;
- try{P.t=Date.now();P.thumb=thumb();store.put(P);setStatus('saved');if(manual)toast('保存しました')}
+ try{P.t=Date.now();P.thumb=thumb();store.put(P);setStatus('saved');if(manual)toast('保存しました');if(cloudUser){manual?(cs='同期待ち',flushCloud()):scheduleCloud()}}
  catch(e){setStatus('error');toast('保存できませんでした。ブラウザの保存容量が足りない可能性があります。不要な作品を削除してください。')}}
 
 /* ---- ホーム ---- */
@@ -73,9 +110,9 @@ function renderHome(){const box=$('#cards');box.replaceChildren();const ix=store
   box.append(h('article',{className:'card'},
    h('button',{className:'open',onclick:open},h('img',{alt:'',src:m.thumb||''}),h('b',{textContent:m.name}),h('small',{textContent:new Date(m.t).toLocaleString('ja-JP',{dateStyle:'medium',timeStyle:'short'})})),
    h('div',{className:'acts'},
-    h('button',{textContent:'名前変更',onclick:()=>{const n=prompt('作品名',m.name);if(n&&n.trim()){const p=store.load(m.id);p.name=n.trim().slice(0,40);p.thumb=m.thumb;try{store.put(p)}catch{toast('保存できませんでした')}renderHome()}}}),
-    h('button',{textContent:'複製',onclick:()=>{const p=store.load(m.id);if(!p)return;p.id=uid();p.name=m.name+' のコピー';p.t=Date.now();p.thumb=m.thumb;try{store.put(p)}catch{toast('保存容量が足りず複製できませんでした')}renderHome()}}),
-    h('button',{textContent:'削除',onclick:()=>{if(confirm(`「${m.name}」を削除しますか？元に戻せません。`)){store.del(m.id);renderHome()}}}))))}}
+    h('button',{textContent:'名前変更',onclick:()=>{const n=prompt('作品名',m.name);if(n&&n.trim()){const p=store.load(m.id);p.name=n.trim().slice(0,40);p.t=Date.now();p.thumb=m.thumb;try{store.put(p);cloudPush(p)}catch{toast('保存できませんでした')}renderHome()}}}),
+    h('button',{textContent:'複製',onclick:()=>{const p=store.load(m.id);if(!p)return;p.id=uid();p.name=m.name+' のコピー';p.t=Date.now();p.thumb=m.thumb;try{store.put(p);cloudPush(p)}catch{toast('保存容量が足りず複製できませんでした')}renderHome()}}),
+    h('button',{textContent:'削除',onclick:()=>{if(confirm(`「${m.name}」を削除しますか？元に戻せません。`)){store.del(m.id);cloudDel(m.id);renderHome()}}}))))}}
 const wz={n:0};
 function wiz(n){wz.n=n;const opt=(t,s,fn)=>h('button',{className:'opt',onclick:fn},h('b',{textContent:t}),h('small',{textContent:s}));
  $('#wizTitle').textContent=`${n+1}/3 ${['容器を選ぶ','大きさを選ぶ','最初の状態を選ぶ'][n]}`;
@@ -89,7 +126,7 @@ function start(base){$('#wiz').close();const p=newProject(wz.shape,wz.size,base)
 /* ---- エディタ ---- */
 function openEditor(p){P=p;H.u=[];H.r=[];sel=null;tool={k:'brush',mat:1};dirty3=true;
  $('#home').hidden=true;$('#editor').hidden=false;$('#title').value=P.name;setStatus('saved');buildLeft();setView('2d');draw2D();updUI()}
-function closeEditor(){save(false);P=null;$('#editor').hidden=true;$('#home').hidden=false;renderHome()}
+function closeEditor(){const p=P;save(false);if(cloudUser&&p){clearTimeout(cloudT);cloudPush(p)}P=null;$('#editor').hidden=true;$('#home').hidden=false;renderHome()}
 let cat='moss';
 const isActive=i=>(tool.k==='brush'&&i.k==='mat'&&tool.mat===i.id)||(tool.k==='place'&&tool.id===i.id);
 function buildLeft(){
@@ -255,5 +292,9 @@ $('#lightSel').onchange=e=>{look.light=e.target.value;setLook()};
 $('#qSel').onchange=e=>{quality=+e.target.value;if(R3)rebuild3D()};
 $('#vReset').onclick=resetView;$('#vShot').onclick=shot;
 addEventListener('beforeunload',()=>save(false));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save(false)});
-document.body.dataset.mode=mode;renderHome();
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save(false);flushCloud()}});
+$('#btnNotice').onclick=()=>showNotices(false);$('#nClose').onclick=()=>$('#notice').close();$('#notice').addEventListener('close',markRead);
+$('#btnList').onclick=()=>$('#cards').scrollIntoView({behavior:'smooth'});
+document.body.dataset.mode=mode;renderHome();loadNotices();
+if(T())T().onAuthChange(u=>{cloudUser=u;cidx=null;cs='';showStatus();if(u)syncCloud()});
+
