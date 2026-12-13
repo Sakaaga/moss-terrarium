@@ -38,17 +38,20 @@ const store={
   const ix=this.idx().filter(m=>m.id!==p.id);ix.push({id:p.id,name:p.name,t:p.t,thumb});localStorage.setItem('mt:idx',JSON.stringify(ix))},
  del(id){localStorage.removeItem('mt:p:'+id);localStorage.setItem('mt:idx',JSON.stringify(this.idx().filter(m=>m.id!==id)))}
 };
-function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,4000)}
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,9000)}
 
 /* ---- Tsukutta連携（ログイン・クラウド保存） ---- */
 let cloudUser=null,cs='',cloudT=null,cidx=null,ls='saved';
 const T=()=>window.Tsukutta;
 const isNF=e=>e&&(e.code==='not_found'||/not_found/.test(String(e.message||e)));
-const ser=p=>{const{grid,...rest}=p;return JSON.stringify({...rest,g:b64(grid)})};
+const rle=a=>{const o=[];for(let i=0;i<a.length;){let j=i;while(j<a.length&&a[j]===a[i]&&j-i<255)j++;o.push(a[i],j-i);i=j}return Uint8Array.from(o)};
+const unrle=b=>{const o=new Uint8Array(G*G);let k=0;for(let i=0;i+1<b.length;i+=2)for(let c=0;c<b[i+1]&&k<o.length;c++)o[k++]=b[i];return o};
+const ser=p=>{const{grid,thumb,...rest}=p;return JSON.stringify({...rest,r:b64(rle(grid))})};
+function thumbOf(p){const keep=P;P=p;try{draw2D();return thumb()}finally{P=keep;if(P)draw2D()}}
 function showStatus(){const e=$('#status');e.className=ls==='error'||cs==='同期エラー'?'err':'';
  e.textContent={saving:'保存中…',saved:'保存済み',error:'保存エラー（もう一度「保存」を押してください）'}[ls]+(cloudUser&&cs?`／${cs}`:'')}
 function setStatus(s){ls=s;showStatus()}
-function cloudErr(e){console.warn(e);toast(e&&e.code==='quota_exceeded'?'クラウドの保存容量または利用回数の上限に達しました。しばらくしてからもう一度お試しください。':'クラウドに保存できませんでした。ブラウザ内には保存されています。')}
+function cloudErr(e){console.warn(e);toast((e&&e.code==='quota_exceeded'?'クラウドの保存容量または利用回数の上限に達しました。':'クラウドに保存できませんでした。ブラウザ内には保存されています。')+`（${e&&e.code||'unknown'}: ${e&&e.message||''}）`)}
 async function getJSON(key){try{return JSON.parse(await T().storage.get(key))}catch(e){if(isNF(e))return null;throw e}}
 async function cloudIdx(){return cidx||(cidx=(await getJSON('idx'))||[])}
 const upsert=(ix,p)=>{const m=ix.find(x=>x.id===p.id);m?(m.name=p.name,m.t=p.t):ix.push({id:p.id,name:p.name,t:p.t})};
@@ -62,7 +65,7 @@ function flushCloud(){clearTimeout(cloudT);if(cloudUser&&P&&cs==='同期待ち')
 async function syncCloud(){if(!cloudUser||!T())return;cs='同期中';showStatus();
  try{cidx=(await getJSON('idx'))||[];const loc=store.idx(),ids=new Set([...loc.map(m=>m.id),...cidx.map(m=>m.id)]);let up=false;
   for(const id of ids){const l=loc.find(m=>m.id===id),c=cidx.find(m=>m.id===id);
-   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const raw=await getJSON('p/'+id);if(raw&&raw.g){raw.grid=unb64(raw.g);delete raw.g;store.put(raw)}}
+   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const raw=await getJSON('p/'+id);if(raw&&(raw.r||raw.g)){raw.grid=raw.r?unrle(unb64(raw.r)):unb64(raw.g);delete raw.g;delete raw.r;raw.thumb=thumbOf(raw);store.put(raw)}}
    else if(l&&(!c||l.t>c.t)){const p=store.load(id);if(p){p.thumb=l.thumb;await T().storage.set('p/'+id,ser(p));upsert(cidx,p);up=true}}}
   if(up)await T().storage.set('idx',JSON.stringify(cidx));cs='同期済み';if(!$('#home').hidden)renderHome()}
  catch(e){cs='同期エラー';cloudErr(e)}showStatus()}
