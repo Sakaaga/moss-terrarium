@@ -17,3 +17,22 @@
 
 ## Tsukutta連携の注意
 Tsukuttaのマイページで、このアプリの「許可サイト」に公開ドメイン（例: `https://〇〇.pages.dev`）と開発用URLを登録してください。
+
+## クラウド保存（自前）のセットアップ（Cloudflareダッシュボードだけで完了）
+作品のクラウド保存は、Pagesに同梱した `functions/api/[[path]].js`（Pages Functions）と D1 を使います。ログインはTsukuttaのトークンで確認します。
+1. **D1を作る**: ダッシュボード → ストレージとデータベース → D1 → データベースを作成（名前は任意、例 `moss-terrarium`）。
+2. **テーブルを作る**: 作ったD1の「コンソール」タブで、次のSQLを実行します。
+```sql
+CREATE TABLE IF NOT EXISTS projects (
+  user_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT,
+  t INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (user_id, id)
+);
+```
+3. **Pagesにつなぐ**: Workers & Pages → このPagesプロジェクト → 設定 → バインディング → 追加 → D1データベース。変数名は `DB`、データベースは1.で作ったものを選び、本番（必要ならプレビューも）に保存します。
+4. **再デプロイ**: 「デプロイ」タブから最新のデプロイを再デプロイすると反映されます。
+
+上限は、1作品300KBまで・1ユーザー100作品までです（`functions/api/[[path]].js` の先頭で変更できます）。

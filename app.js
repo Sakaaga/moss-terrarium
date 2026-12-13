@@ -42,35 +42,49 @@ const store={
 };
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,9000)}
 
-/* ---- Tsukutta連携（ログイン・クラウド保存） ---- */
+/* ---- Tsukutta連携（ログイン）＋自前クラウド保存（/api：Cloudflare Pages Functions + D1） ---- */
 let cloudUser=null,cs='',cloudT=null,cidx=null,ls='saved';
 const T=()=>window.Tsukutta;
-const KI='terrariumindex',KP='terrarium'; // Tsukutta storageのキーは英数字のみにする（'/'は不正と判定された）
 const isNF=e=>e&&(e.code==='not_found'||/not_found/.test(String(e.message||e)));
+const KI='terrariumindex',KP='terrarium'; // 旧：Tsukutta storageのキー（移行用）
 const rle=a=>{const o=[];for(let i=0;i<a.length;){let j=i;while(j<a.length&&a[j]===a[i]&&j-i<255)j++;o.push(a[i],j-i);i=j}return Uint8Array.from(o)};
 const unrle=b=>{const o=new Uint8Array(G*G);let k=0;for(let i=0;i+1<b.length;i+=2)for(let c=0;c<b[i+1]&&k<o.length;c++)o[k++]=b[i];return o};
-const ser=p=>{const{grid,hgt,thumb,...rest}=p;return JSON.stringify({...rest,r:b64(rle(grid)),hr:b64(rle(hgt))})};
+const ser=p=>{const{grid,hgt,thumb,...rest}=p;return JSON.stringify({...rest,thumb,r:b64(rle(grid)),hr:b64(rle(hgt))})};
 function thumbOf(p){const keep=P;P=p;try{draw2D();return thumb()}finally{P=keep;if(P)draw2D()}}
 function showStatus(){const e=$('#status');e.className=ls==='error'||cs==='同期エラー'?'err':'';
  e.textContent={saving:'保存中…',saved:'保存済み',error:'保存エラー（もう一度「保存」を押してください）'}[ls]+(cloudUser&&cs?`／${cs}`:'')}
 function setStatus(s){ls=s;showStatus()}
-function cloudErr(e){console.warn(e);toast((e&&e.code==='quota_exceeded'?'クラウドの保存容量または利用回数の上限に達しました。':'クラウドに保存できませんでした。ブラウザ内には保存されています。')+`（${e&&e.code||'unknown'}: ${e&&e.message||''}）`)}
-async function getJSON(key){try{return JSON.parse(await T().storage.get(key))}catch(e){if(isNF(e))return null;throw e}}
-async function cloudIdx(){return cidx||(cidx=(await getJSON(KI))||[])}
+function cloudErr(e){console.warn(e);const c=e&&e.code,m={too_large:'この作品はクラウドに保存できる大きさを超えています。',limit:'クラウドに保存できる作品数の上限に達しました。不要な作品を削除してください。',unauthorized:'ログインの確認に失敗しました。いったんログアウトして、もう一度ログインしてください。',no_db:'クラウド保存の設定（データベース）がまだ完了していません。',http_404:'クラウド保存の設定（データベース）がまだ完了していません。'}[c];
+ toast((m||'クラウドに保存できませんでした。')+'ブラウザ内には保存されています。'+(m?'':`（${c||'unknown'}）`))}
+async function api(path,opt={}){const tk=T()&&T().token;if(!tk)throw Object.assign(new Error('no token'),{code:'unauthorized'});
+ const r=await fetch('/api/projects'+path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk}});
+ if(!r.ok){const j=await r.json().catch(()=>({}));throw Object.assign(new Error(j.error||'HTTP '+r.status),{code:j.code||'http_'+r.status})}
+ return r.json()}
+async function cloudIdx(){return cidx||(cidx=(await api('')).projects)}
 const upsert=(ix,p)=>{const m=ix.find(x=>x.id===p.id);m?(m.name=p.name,m.t=p.t):ix.push({id:p.id,name:p.name,t:p.t})};
+const putBody=p=>JSON.stringify({name:p.name,t:p.t,data:ser(p)});
 async function cloudPush(p){if(!cloudUser||!T())return;cs='同期中';showStatus();
- try{const ix=await cloudIdx();await T().storage.set(KP+p.id,ser(p));upsert(ix,p);await T().storage.set(KI,JSON.stringify(ix));cs='同期済み'}
+ try{const ix=await cloudIdx();await api('/'+p.id,{method:'PUT',body:putBody(p)});upsert(ix,p);cs='同期済み'}
  catch(e){cs='同期エラー';cloudErr(e)}showStatus()}
 async function cloudDel(id){if(!cloudUser||!T())return;
- try{cidx=(await cloudIdx()).filter(m=>m.id!==id);try{await T().storage.remove(KP+id)}catch(e){if(!isNF(e))throw e}await T().storage.set(KI,JSON.stringify(cidx))}catch(e){cloudErr(e)}}
+ try{await api('/'+id,{method:'DELETE'});if(cidx)cidx=cidx.filter(m=>m.id!==id)}catch(e){cloudErr(e)}}
 function scheduleCloud(){if(!cloudUser)return;cs='同期待ち';showStatus();clearTimeout(cloudT);cloudT=setTimeout(flushCloud,10000)}
 function flushCloud(){clearTimeout(cloudT);if(cloudUser&&P&&cs==='同期待ち')return cloudPush(P)}
+function fromCloud(raw){raw.grid=raw.r?unrle(unb64(raw.r)):unb64(raw.g);delete raw.g;delete raw.r;
+ raw.hgt=raw.hr?unrle(unb64(raw.hr)):new Uint8Array(G*G);delete raw.hr;if(!raw.hv){raw.hgt=raw.hgt.map(v=>Math.min(120,v*3));raw.hv=2}
+ if(!raw.thumb)raw.thumb=thumbOf(raw);return raw}
+async function getJSON(key){try{return JSON.parse(await T().storage.get(key))}catch(e){if(isNF(e))return null;throw e}}
+// 旧Tsukutta storageに保存済みの作品を、この端末へ一度だけ取り込む（その後は通常の同期で新しい保存先へ上がる）
+async function migrateOld(){if(!cloudUser||!T())return;const flag='mt:mig:'+cloudUser.id;
+ try{if(localStorage.getItem(flag))return;const old=await getJSON(KI);
+  for(const m of old||[]){const l=store.idx().find(x=>x.id===m.id);if(l&&l.t>=m.t)continue;if(P&&P.id===m.id)continue;const raw=await getJSON(KP+m.id);if(raw&&(raw.r||raw.g))store.put(fromCloud(raw))}
+  localStorage.setItem(flag,'1')}catch(e){console.warn('migrate',e)}}
 async function syncCloud(){if(!cloudUser||!T())return;cs='同期中';showStatus();
- try{cidx=(await getJSON(KI))||[];const loc=store.idx(),ids=new Set([...loc.map(m=>m.id),...cidx.map(m=>m.id)]);let up=false;
-  for(const id of ids){const l=loc.find(m=>m.id===id),c=cidx.find(m=>m.id===id);
-   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const raw=await getJSON(KP+id);if(raw&&(raw.r||raw.g)){raw.grid=raw.r?unrle(unb64(raw.r)):unb64(raw.g);delete raw.g;delete raw.r;raw.hgt=raw.hr?unrle(unb64(raw.hr)):new Uint8Array(G*G);delete raw.hr;if(!raw.hv){raw.hgt=raw.hgt.map(v=>Math.min(120,v*3));raw.hv=2}raw.thumb=thumbOf(raw);store.put(raw)}}
-   else if(l&&(!c||l.t>c.t)){const p=store.load(id);if(p){p.thumb=l.thumb;await T().storage.set(KP+id,ser(p));upsert(cidx,p);up=true}}}
-  if(up)await T().storage.set(KI,JSON.stringify(cidx));cs='同期済み';if(!$('#home').hidden)renderHome()}
+ try{cidx=null;const ix=await cloudIdx(),loc=store.idx(),ids=new Set([...loc.map(m=>m.id),...ix.map(m=>m.id)]);
+  for(const id of ids){const l=loc.find(m=>m.id===id),c=ix.find(m=>m.id===id);
+   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const r=await api('/'+id);store.put(fromCloud(JSON.parse(r.data)))}
+   else if(l&&(!c||l.t>c.t)){const p=store.load(id);if(p){p.thumb=l.thumb;await api('/'+id,{method:'PUT',body:putBody(p)});upsert(ix,p)}}}
+  cs='同期済み';if(!$('#home').hidden)renderHome()}
  catch(e){cs='同期エラー';cloudErr(e)}showStatus()}
 
 /* ---- お知らせ（自前：notices.json＋端末ごとの既読管理。Tsukuttaのお知らせは月3件の制限があるため使わない） ---- */
@@ -403,8 +417,8 @@ function mesh3D(o){const d=OB[o.t],S=SP(),R=rng(o.id),g=new THREE.Group(),std=c=
  else if(o.t==='pl2'){const t=new THREE.Mesh(new THREE.CylinderGeometry(.04,.07,.9,6),std('#6b5240'));t.position.y=.45;g.add(t);
   [[.9,.38],[1.15,.3],[.7,.28]].forEach(([y,r],i)=>{const f=new THREE.Mesh(new THREE.SphereGeometry(r,8,6),std(d.col));f.position.set((i-1)*.15,y,(i%2-.5)*.2);g.add(f)})}
  else{for(let i=0;i<14;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.04,.7,4),std(d.col)),a=R()*6.283,rr=R()*d.r*.6;c.position.set(Math.cos(a)*rr,.3,Math.sin(a)*rr);c.rotation.set((R()-.5)*.6,0,(R()-.5)*.6);g.add(c)}}
- g.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});
- const wd=d.cat==='wood',bl=new THREE.Mesh(new THREE.PlaneGeometry(d.r*(wd?(o.t==='wd3'?2.4:4.2):2.8),d.r*(wd?1.6:2.8)),new THREE.MeshBasicMaterial({map:blobTex(),transparent:true,depthWrite:false,opacity:.5}));bl.rotation.x=-Math.PI/2;bl.position.y=.02;bl.renderOrder=1;g.add(bl);g.scale.setScalar(o.s);
+ g.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});if(o.t==='pl1'||o.t==='pl3')g.traverse(m=>{m.castShadow=false});
+ const wd=d.cat==='wood',bl=new THREE.Mesh(new THREE.PlaneGeometry(d.r*(wd?(o.t==='wd3'?2.4:4.2):2.8),d.r*(wd?1.6:2.8)),new THREE.MeshBasicMaterial({map:blobTex(),transparent:true,depthWrite:false,opacity:d.cat==='plant'?.28:.5}));bl.rotation.x=-Math.PI/2;bl.position.y=.02;bl.renderOrder=1;g.add(bl);g.scale.setScalar(o.s);
  g.position.set((o.x-.5)*S,hAt(o.x,o.y),(o.y-.5)*S);g.rotation.y=-o.r;return g}
 function setLook(){if(!R3)return;const{L}=R3,S=SP(),n=look.night;
  R3.scene.background=null;$('#v3').classList.toggle('night',n);if(R3.glass)R3.glass.envMapIntensity=n?.2:1;
@@ -456,5 +470,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){save(false
 $('#btnNotice').onclick=()=>showNotices(false);$('#nClose').onclick=()=>$('#notice').close();$('#notice').addEventListener('close',markRead);
 $('#btnList').onclick=()=>$('#cards').scrollIntoView({behavior:'smooth'});
 document.body.dataset.mode=mode;renderHome();loadNotices();
-if(T())T().onAuthChange(u=>{cloudUser=u;cidx=null;cs='';showStatus();if(u)syncCloud()});
+if(T())T().onAuthChange(u=>{cloudUser=u;cidx=null;cs='';showStatus();if(u)migrateOld().then(syncCloud)});
 
