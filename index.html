@@ -27,14 +27,15 @@
     <div id="stage"><canvas id="c2"></canvas><div id="v3" hidden></div><p id="hint"></p></div>
     <aside id="right" data-v="2d">
       <div class="p2">
+        <h4>道具</h4>
         <div class="row"><button id="tSel">選択</button><button id="tErase">消しゴム</button></div>
         <div class="row"><button id="tHeight">高さ</button><button id="tSmooth">ならす</button></div>
-        <label>高さ <output id="hsv">40</output><input id="hs" type="range" min="0" max="120" value="40"></label>
         <label>ブラシの大きさ<input id="bs" type="range" min="2" max="14" value="5"></label>
-        <div class="row"><button id="bUndo">元に戻す</button><button id="bRedo">やり直す</button></div>
-        <div class="row"><button id="mSimple" class="on">簡単モード</button><button id="mDetail">詳細モード</button></div>
+        <label>高さ<output id="hsv">30</output><input id="hs" type="range" min="0" max="60" value="30"></label>
+        <h4>操作</h4>
+        <div class="row"><button id="bUndo">↶ 戻す</button><button id="bRedo">↷ やり直す</button></div>
         <div id="selp" hidden>
-          <h3>選んだ素材</h3>
+          <h4>選んだ素材</h4>
           <div class="row"><button data-op="rl">左回転</button><button data-op="rr">右回転</button></div>
           <div class="row"><button data-op="sm">小さく</button><button data-op="sl">大きく</button></div>
           <div class="row"><button data-op="dup">複製</button><button data-op="del">削除</button></div>
@@ -43,13 +44,20 @@
             <div class="row nudge"><button data-op="nl">◀</button><button data-op="nu">▲</button><button data-op="nd">▼</button><button data-op="nr">▶</button></div>
           </div>
         </div>
-      <button id="btnHelp2" class="wide">チュートリアルを見る</button>
+        <h4>モード</h4>
+        <div class="row"><button id="mSimple" class="on">簡単</button><button id="mDetail">詳細</button></div>
+        <button id="btnHelp2" class="wide">使い方を見る</button>
       </div>
       <div class="p3">
+        <h4>時間帯</h4>
         <div class="row"><button id="dayN">昼</button><button id="nightN">夜</button></div>
-        <label>照明<select id="lightSel"><option value="soft">やわらか</option><option value="top">真上</option><option value="side">斜め横</option></select></label>
+        <h4>光</h4>
+        <label>向き<input id="lAz" type="range" min="0" max="360" value="40"></label>
+        <label>高さ<input id="lEl" type="range" min="15" max="85" value="55"></label>
+        <h4>容器</h4>
         <label>底の層<select id="layerSel"><option value="0">なし</option><option value="1">薄い</option><option value="2">標準</option><option value="3">厚い</option></select></label>
         <label>砂利の色<select id="gravSel"><option value="black">黒</option><option value="brown">茶</option><option value="white">白</option></select></label>
+        <h4>表示</h4>
         <label>3D品質<select id="qSel"><option value="0">軽量</option><option value="1" selected>標準</option><option value="2">高品質</option></select></label>
         <div class="row"><button id="vReset">視点リセット</button><button id="vShot">画像を保存</button></div>
       </div>
