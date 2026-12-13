@@ -54,10 +54,11 @@ function thumbOf(p){const keep=P;P=p;try{draw2D();return thumb()}finally{P=keep;
 function showStatus(){const e=$('#status');e.className=ls==='error'||cs==='同期エラー'?'err':'';
  e.textContent={saving:'保存中…',saved:'保存済み',error:'保存エラー（もう一度「保存」を押してください）'}[ls]+(cloudUser&&cs?`／${cs}`:'')}
 function setStatus(s){ls=s;showStatus()}
-function cloudErr(e){console.warn(e);const c=e&&e.code,m={too_large:'この作品はクラウドに保存できる大きさを超えています。',limit:'クラウドに保存できる作品数の上限に達しました。不要な作品を削除してください。',unauthorized:'ログインの確認に失敗しました。いったんログアウトして、もう一度ログインしてください。',no_db:'クラウド保存の設定（データベース）がまだ完了していません。',http_404:'クラウド保存の設定（データベース）がまだ完了していません。'}[c];
+function cloudErr(e){console.warn(e);const c=e&&e.code,m={too_large:'この作品はクラウドに保存できる大きさを超えています。',limit:'クラウドに保存できる作品数の上限に達しました。不要な作品を削除してください。',unauthorized:'ログインの確認に失敗しました。いったんログアウトして、もう一度ログインしてください。',no_db:'クラウド保存の設定（データベース）がまだ完了していません。',http_404:'クラウド保存の設定がまだ完了していません。',network:'クラウド保存のサーバーに接続できませんでした。'}[c];
  toast((m||'クラウドに保存できませんでした。')+'ブラウザ内には保存されています。'+(m?'':`（${c||'unknown'}）`))}
+const API_BASE=((document.querySelector('meta[name="api-base"]')||{}).content||'').replace(/\/$/,'');
 async function api(path,opt={}){const tk=T()&&T().token;if(!tk)throw Object.assign(new Error('no token'),{code:'unauthorized'});
- const r=await fetch('/api/projects'+path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk}});
+ const r=await fetch(API_BASE+'/api/projects'+path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk}}).catch(()=>{throw Object.assign(new Error('network'),{code:'network'})});
  if(!r.ok){const j=await r.json().catch(()=>({}));throw Object.assign(new Error(j.error||'HTTP '+r.status),{code:j.code||'http_'+r.status})}
  return r.json()}
 async function cloudIdx(){return cidx||(cidx=(await api('')).projects)}
