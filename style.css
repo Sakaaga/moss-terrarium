@@ -13,7 +13,7 @@ button:disabled{opacity:.4;cursor:default}
 .row{display:flex;gap:8px;margin:8px 0}.row>button{flex:1}
 #home main{max-width:900px;margin:0 auto;padding:24px 16px}
 .big{padding:14px 28px;font-size:17px}
-#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
 .card .open{display:block;width:100%;border:0;padding:0;text-align:left;background:none}
 .card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#eef0e8}
@@ -61,3 +61,18 @@ dialog{border:1px solid var(--line);border-radius:12px;max-width:420px;width:cal
 .badge{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:10px;background:#b3261e;color:#fff;font-size:12px;line-height:20px;text-align:center}
 .nt{border-top:1px solid var(--line);padding:8px 0}.nt h3{margin:0;font-size:15px}.nt small{color:var(--sub)}.nt p{margin:4px 0 0}
 #nBody{max-height:50vh;overflow:auto}
+#login .tsk-login-btn{padding:6px 12px;font-size:13px;border-radius:8px;min-height:36px}#login .tsk-login-name{max-width:80px}
+#v3{background:radial-gradient(circle at 50% 40%,#fbfaf6,#e2e6da)}#v3.night{background:radial-gradient(circle at 50% 40%,#1d2b39,#0a1118)}
+@media (max-width:899px){
+ .hide-s{display:none}
+ #home .bar h1{font-size:16px}#home .bar{gap:6px}
+ #home main{padding:16px 12px}
+ .big{width:100%;padding:12px}
+ #cards{grid-template-columns:repeat(2,1fr);gap:10px}
+ .card{padding:6px}.card b{font-size:14px}.card small{font-size:11px}.card .acts{gap:4px}.card .acts button{font-size:11px;padding:2px;min-height:30px}
+ #edbar{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"back title save" "tabs tabs status";gap:8px;align-items:center}
+ #edbar .sp{display:none}
+ #btnBack{grid-area:back}#title{grid-area:title;width:100%;min-width:0;flex:none}#btnSave{grid-area:save}
+ .tabs{grid-area:tabs}.tabs button{flex:1}
+ #status{grid-area:status;max-width:40vw;white-space:normal;text-align:right;font-size:11px;line-height:1.3}
+}
