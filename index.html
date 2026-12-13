@@ -6,7 +6,7 @@
 </head><body>
 <noscript>このアプリにはJavaScriptが必要です。</noscript>
 <section id="home">
-  <header class="bar"><h1>苔テラリウム</h1><button id="btnList" class="hide-s">作品一覧</button><button id="btnNotice">お知らせ<span id="nBadge" class="badge" hidden></span></button><span class="sp"></span><div id="login" data-tsukutta-login></div></header>
+  <header class="bar"><h1>苔テラリウム</h1><button id="btnList" class="hide-s">作品一覧</button><button id="btnNotice">お知らせ<span id="nBadge" class="badge" hidden></span></button><button id="btnHelp" class="hide-s">使い方</button><span class="sp"></span><div id="login" data-tsukutta-login></div></header>
   <main>
     <button id="btnNew" class="primary big">新しく作る</button>
     <h2>自分の作品</h2>
@@ -27,7 +27,8 @@
     <div id="stage"><canvas id="c2"></canvas><div id="v3" hidden></div><p id="hint"></p></div>
     <aside id="right" data-v="2d">
       <div class="p2">
-        <div class="row"><button id="tSel">選択・移動</button><button id="tErase">消しゴム</button></div>
+        <div class="row"><button id="tSel">選択</button><button id="tErase">消しゴム</button></div>
+        <div class="row"><button id="tRaise">高く</button><button id="tLower">低く</button></div>
         <label>ブラシの大きさ<input id="bs" type="range" min="2" max="14" value="5"></label>
         <div class="row"><button id="bUndo">元に戻す</button><button id="bRedo">やり直す</button></div>
         <div class="row"><button id="mSimple" class="on">簡単モード</button><button id="mDetail">詳細モード</button></div>
@@ -41,6 +42,7 @@
             <div class="row nudge"><button data-op="nl">◀</button><button data-op="nu">▲</button><button data-op="nd">▼</button><button data-op="nr">▶</button></div>
           </div>
         </div>
+      <button id="btnHelp2" class="wide">チュートリアルを見る</button>
       </div>
       <div class="p3">
         <div class="row"><button id="dayN">昼</button><button id="nightN">夜</button></div>
@@ -53,6 +55,7 @@
   <nav id="dock"><button id="dMat">素材</button><button id="dUndo">戻す</button><button id="dRedo">やり直す</button><button id="dSet">設定</button></nav>
 </section>
 <dialog id="wiz"><h2 id="wizTitle"></h2><div id="wizBody"></div><div class="row"><button id="wizBack">戻る</button><button id="wizClose">キャンセル</button></div></dialog>
+<dialog id="tut"><h2 id="tutT"></h2><p id="tutP"></p><div class="row"><button id="tutBack">戻る</button><button id="tutNext" class="primary">次へ</button></div><div class="row"><button id="tutSkip">スキップ</button></div></dialog>
 <dialog id="notice"><h2 id="nTitle"></h2><div id="nBody"></div><div class="row"><button id="nClose">閉じる</button></div></dialog>
 <div id="toast" role="alert" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

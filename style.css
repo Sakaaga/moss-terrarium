@@ -76,3 +76,4 @@ dialog{border:1px solid var(--line);border-radius:12px;max-width:420px;width:cal
  .tabs{grid-area:tabs}.tabs button{flex:1}
  #status{grid-area:status;max-width:40vw;white-space:normal;text-align:right;font-size:11px;line-height:1.3}
 }
+.wide{width:100%;margin-top:14px}#tutP{line-height:1.7}
