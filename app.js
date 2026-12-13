@@ -43,6 +43,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeou
 /* ---- Tsukutta連携（ログイン・クラウド保存） ---- */
 let cloudUser=null,cs='',cloudT=null,cidx=null,ls='saved';
 const T=()=>window.Tsukutta;
+const KI='terrariumindex',KP='terrarium'; // Tsukutta storageのキーは英数字のみにする（'/'は不正と判定された）
 const isNF=e=>e&&(e.code==='not_found'||/not_found/.test(String(e.message||e)));
 const rle=a=>{const o=[];for(let i=0;i<a.length;){let j=i;while(j<a.length&&a[j]===a[i]&&j-i<255)j++;o.push(a[i],j-i);i=j}return Uint8Array.from(o)};
 const unrle=b=>{const o=new Uint8Array(G*G);let k=0;for(let i=0;i+1<b.length;i+=2)for(let c=0;c<b[i+1]&&k<o.length;c++)o[k++]=b[i];return o};
@@ -53,21 +54,21 @@ function showStatus(){const e=$('#status');e.className=ls==='error'||cs==='同�
 function setStatus(s){ls=s;showStatus()}
 function cloudErr(e){console.warn(e);toast((e&&e.code==='quota_exceeded'?'クラウドの保存容量または利用回数の上限に達しました。':'クラウドに保存できませんでした。ブラウザ内には保存されています。')+`（${e&&e.code||'unknown'}: ${e&&e.message||''}）`)}
 async function getJSON(key){try{return JSON.parse(await T().storage.get(key))}catch(e){if(isNF(e))return null;throw e}}
-async function cloudIdx(){return cidx||(cidx=(await getJSON('idx'))||[])}
+async function cloudIdx(){return cidx||(cidx=(await getJSON(KI))||[])}
 const upsert=(ix,p)=>{const m=ix.find(x=>x.id===p.id);m?(m.name=p.name,m.t=p.t):ix.push({id:p.id,name:p.name,t:p.t})};
 async function cloudPush(p){if(!cloudUser||!T())return;cs='同期中';showStatus();
- try{const ix=await cloudIdx();await T().storage.set('p/'+p.id,ser(p));upsert(ix,p);await T().storage.set('idx',JSON.stringify(ix));cs='同期済み'}
+ try{const ix=await cloudIdx();await T().storage.set(KP+p.id,ser(p));upsert(ix,p);await T().storage.set(KI,JSON.stringify(ix));cs='同期済み'}
  catch(e){cs='同期エラー';cloudErr(e)}showStatus()}
 async function cloudDel(id){if(!cloudUser||!T())return;
- try{cidx=(await cloudIdx()).filter(m=>m.id!==id);try{await T().storage.remove('p/'+id)}catch(e){if(!isNF(e))throw e}await T().storage.set('idx',JSON.stringify(cidx))}catch(e){cloudErr(e)}}
+ try{cidx=(await cloudIdx()).filter(m=>m.id!==id);try{await T().storage.remove(KP+id)}catch(e){if(!isNF(e))throw e}await T().storage.set(KI,JSON.stringify(cidx))}catch(e){cloudErr(e)}}
 function scheduleCloud(){if(!cloudUser)return;cs='同期待ち';showStatus();clearTimeout(cloudT);cloudT=setTimeout(flushCloud,10000)}
 function flushCloud(){clearTimeout(cloudT);if(cloudUser&&P&&cs==='同期待ち')return cloudPush(P)}
 async function syncCloud(){if(!cloudUser||!T())return;cs='同期中';showStatus();
- try{cidx=(await getJSON('idx'))||[];const loc=store.idx(),ids=new Set([...loc.map(m=>m.id),...cidx.map(m=>m.id)]);let up=false;
+ try{cidx=(await getJSON(KI))||[];const loc=store.idx(),ids=new Set([...loc.map(m=>m.id),...cidx.map(m=>m.id)]);let up=false;
   for(const id of ids){const l=loc.find(m=>m.id===id),c=cidx.find(m=>m.id===id);
-   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const raw=await getJSON('p/'+id);if(raw&&(raw.r||raw.g)){raw.grid=raw.r?unrle(unb64(raw.r)):unb64(raw.g);delete raw.g;delete raw.r;raw.thumb=thumbOf(raw);store.put(raw)}}
-   else if(l&&(!c||l.t>c.t)){const p=store.load(id);if(p){p.thumb=l.thumb;await T().storage.set('p/'+id,ser(p));upsert(cidx,p);up=true}}}
-  if(up)await T().storage.set('idx',JSON.stringify(cidx));cs='同期済み';if(!$('#home').hidden)renderHome()}
+   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const raw=await getJSON(KP+id);if(raw&&(raw.r||raw.g)){raw.grid=raw.r?unrle(unb64(raw.r)):unb64(raw.g);delete raw.g;delete raw.r;raw.thumb=thumbOf(raw);store.put(raw)}}
+   else if(l&&(!c||l.t>c.t)){const p=store.load(id);if(p){p.thumb=l.thumb;await T().storage.set(KP+id,ser(p));upsert(cidx,p);up=true}}}
+  if(up)await T().storage.set(KI,JSON.stringify(cidx));cs='同期済み';if(!$('#home').hidden)renderHome()}
  catch(e){cs='同期エラー';cloudErr(e)}showStatus()}
 
 /* ---- お知らせ（自前：notices.json＋端末ごとの既読管理。Tsukuttaのお知らせは月3件の制限があるため使わない） ---- */
