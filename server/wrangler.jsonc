@@ -1,0 +1,14 @@
+// APIのWorker（moss-api）の設定。GitHubと同期して自動デプロイするために、バインディングをここで宣言します。
+{
+  "name": "moss-api",
+  "main": "api-worker.js",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "moss-terrarium"
+      // すでにD1を作ってある場合は、そのIDをここに追加すると確実につながります：
+      // "database_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+    }
+  ]
+}
