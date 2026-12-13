@@ -143,9 +143,9 @@ function buildLeft(){
 function updUI(){
  $('#bUndo').disabled=$('#dUndo').disabled=!H.u.length;$('#bRedo').disabled=$('#dRedo').disabled=!H.r.length;
  $('#tSel').classList.toggle('on',tool.k==='select');$('#tErase').classList.toggle('on',tool.k==='erase');
- $('#tRaise').classList.toggle('on',tool.k==='height'&&tool.dir>0);$('#tLower').classList.toggle('on',tool.k==='height'&&tool.dir<0);$('#tSmooth').classList.toggle('on',tool.k==='smooth');
+ $('#tHeight').classList.toggle('on',tool.k==='height');$('#tSmooth').classList.toggle('on',tool.k==='smooth');
  $('#selp').hidden=!sel.length;$('#mSimple').classList.toggle('on',mode==='simple');$('#mDetail').classList.toggle('on',mode==='detail');
- $('#hint').textContent=view==='3d'?'ドラッグで回転、ホイール／ピンチで拡大・縮小':{select:'素材をタップ／ドラッグ。角で拡大縮小、上の丸で回転。空白をドラッグで範囲選択',brush:'ドラッグして塗ります',erase:'ドラッグして消します',height:tool.dir>0?'ドラッグで土を盛ります。タップで小山ができます（土台のある所だけ）':'ドラッグで土を削ります。タップでくぼみができます',smooth:'ドラッグで盛り上がりをなだらかにします'}[tool.k]}
+ $('#hint').textContent=view==='3d'?'ドラッグで回転、ホイール／ピンチで拡大・縮小':{select:'素材をタップ／ドラッグ。角で拡大縮小、上の丸で回転。空白をドラッグで範囲選択',brush:'ドラッグして塗ります',erase:'ドラッグして消します',height:'スライダーの高さに塗ります（0で平ら）。土台のある所だけ変わります',smooth:'ドラッグで盛り上がりをなだらかにします'}[tool.k]}
 
 /* ---- 2D描画 ---- */
 const c2=$('#c2'),x2=c2.getContext('2d');c2.width=c2.height=CV;
@@ -179,13 +179,13 @@ function draw2D(clean){if(!P)return;renderPaint();x2.clearRect(0,0,CV,CV);x2.fil
  else{x2.strokeStyle='#9fb5ad';x2.lineWidth=4;x2.strokeRect(2,2,CV-4,CV-4)}
  if(!clean)drawSel()}
 function fit(o){o.x=clamp(o.x,.02,.98);o.y=clamp(o.y,.02,.98);if(P.shape!=='square'){const dx=o.x-.5,dy=o.y-.5,d=Math.hypot(dx,dy);if(d>.46){o.x=.5+dx/d*.46;o.y=.5+dy/d*.46}}}
-let hsv=5;
+let hsv=40;
 function paint(px,py){const cx=px/CV*G,cy=py/CV*G,r=bs,k=tool.k,m=k==='erase'?0:tool.mat,g=(a,b)=>P.hgt[clamp(b,0,G-1)*G+clamp(a,0,G-1)];let ch=false;
  for(let y=Math.max(0,Math.floor(cy-r-1));y<=Math.min(G-1,cy+r+1);y++)for(let x=Math.max(0,Math.floor(cx-r-1));x<=Math.min(G-1,cx+r+1);x++){
   const lim=r*(.78+.22*hash(x,y)),dd=Math.hypot(x+.5-cx,y+.5-cy);if(dd>lim||!inside(P.shape,x,y))continue;
   const i=y*G+x,f=1-dd/lim;
   if(k==='height'||k==='smooth'){if(!P.grid[i])continue;const cur=P.hgt[i];let nv;
-   if(k==='height')nv=clamp(cur+Math.round(f*f*hsv*1.5*tool.dir),0,120);
+   if(k==='height')nv=Math.round(cur+(hsv-cur)*clamp(f*2,0,1));
    else{const av=(g(x-1,y)+g(x+1,y)+g(x,y-1)+g(x,y+1)+cur*2)/6;nv=Math.round(cur+(av-cur)*clamp(f*1.5,0,1))}
    if(nv!==cur){commit();P.hgt[i]=nv;ch=true}}
   else if(P.grid[i]!==m){commit();P.grid[i]=m;if(!m)P.hgt[i]=0;ch=true}}
@@ -278,6 +278,7 @@ function noiseCv(w,hh,sx,sy,oct,lo,hi){const c=h('canvas',{width:w,height:hh}),c
   const g=lo+n/s*(hi-lo),i=(y*w+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=g;im.data[i+3]=255}
  cx.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 const TX={};
+const blobTex=()=>TX.blob||(TX.blob=(()=>{const c=h('canvas',{width:64,height:64}),x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(0,0,0,.7)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})());
 const tex=k=>TX[k]||(TX[k]=k==='stone'?noiseCv(256,256,6,6,5,70,235):k==='soil'?noiseCv(256,256,14,14,4,70,170):(()=>{const t=noiseCv(256,128,2,20,4,110,255);t.repeat.set(3,1);return t})());
 const woodMat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.95,map:tex('wood'),bumpMap:tex('wood'),bumpScale:quality?3:0});
 function makeEnv(r){const cv=h('canvas',{width:512,height:256}),cx=cv.getContext('2d'),g=cx.createLinearGradient(0,0,0,256);
@@ -338,7 +339,7 @@ function build3D(){const{root,renderer}=R3,S=SP(),q=quality,seg=[24,48,64][q],sh
  root.traverse(o=>{o.geometry&&o.geometry.dispose()});root.clear();R3.pid=P.id;R3.lk=lk();R3.N=[32,48,64][q];
  renderer.setPixelRatio([1,Math.min(devicePixelRatio,1.5),Math.min(devicePixelRatio,2)][q]);renderer.shadowMap.enabled=q>0;
  R3.env=R3.env||(q?makeEnv(renderer):null);
- const glass=q?new THREE.MeshPhysicalMaterial({color:0xeaf5f5,transparent:true,opacity:q===2?.2:.17,roughness:.02,clearcoat:1,envMap:R3.env,envMapIntensity:look.night?.2:1.4,side:THREE.DoubleSide,depthWrite:false}):new THREE.MeshLambertMaterial({color:0xcfe3e6,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false});R3.glass=glass;
+ const glass=q?new THREE.MeshPhysicalMaterial({color:0xeaf5f5,transparent:true,opacity:q===2?.2:.17,roughness:.02,clearcoat:1,envMap:R3.env,envMapIntensity:look.night?.2:1,side:THREE.DoubleSide,depthWrite:false}):new THREE.MeshLambertMaterial({color:0xcfe3e6,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false});R3.glass=glass;
  const rimM=new THREE.LineBasicMaterial({color:0x8fa89f}),pts=[],bRad=bowl?bp.pts[0].x:S/2;
  const base=new THREE.Mesh(shape==='square'?new THREE.BoxGeometry(S+1,.4,S+1):new THREE.CylinderGeometry(bRad+.5,bRad+.5,.4,seg),new THREE.MeshStandardMaterial({color:0xe4e2da,roughness:.8}));base.position.y=-.2;base.receiveShadow=true;root.add(base);
  if(q){const sh=new THREE.Mesh(new THREE.PlaneGeometry(S*5,S*5),new THREE.ShadowMaterial({opacity:.22}));sh.rotation.x=-Math.PI/2;sh.position.y=-.41;sh.receiveShadow=true;root.add(sh);R3.catcher=sh}else R3.catcher=null;
@@ -348,6 +349,13 @@ function build3D(){const{root,renderer}=R3,S=SP(),q=quality,seg=[24,48,64][q],sh
   [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([x,z])=>pts.push(new THREE.Vector3(x*S/2,Hh,z*S/2)))}
  root.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),rimM));
  const T=[0,.06,.1,.16][P.layer|0]*S;
+ if(q){const nd=q===2?260:120,im=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.3,roughness:0,envMap:R3.env,envMapIntensity:1.2,depthWrite:false}),nd),R=rng(P.id+'d'),dm=new THREE.Object3D();
+  for(let k=0;k<nd;k++){const y=T+.4+R()*Math.max(.1,Hh*.88-T-.4),a=R()*6.283;let x,z;
+   if(bowl){const rr=bowlR(bp.pts,y)*.996;x=Math.cos(a)*rr;z=Math.sin(a)*rr}
+   else if(shape==='round'){x=Math.cos(a)*S/2*.996;z=Math.sin(a)*S/2*.996}
+   else{const side=(R()*4)|0,w=(R()-.5)*S*.96;x=side<2?w:(side===2?1:-1)*S/2*.996;z=side<2?(side?1:-1)*S/2*.996:w}
+   const s=S/12*(.03+R()*.07);dm.position.set(x,y,z);dm.lookAt(0,y,0);dm.scale.set(s,s*(1+R()*.6),s*.45);dm.updateMatrix();im.setMatrixAt(k,dm.matrix)}
+  im.instanceMatrix.needsUpdate=true;root.add(im)}
  if(T>0){const gh=T*.55,rep=Math.max(2,Math.round(S/2)),gt=pebbleTex(GC[P.gravel||'black']).clone(),st=tex('soil').clone();gt.needsUpdate=st.needsUpdate=true;gt.repeat.set(rep,1);st.repeat.set(rep,1);
   const gmt=new THREE.MeshStandardMaterial({map:gt,bumpMap:gt,bumpScale:q?3:0,roughness:.9,side:THREE.DoubleSide}),smt=new THREE.MeshStandardMaterial({color:0x6b5646,map:st,bumpMap:st,bumpScale:q?2:0,roughness:1,side:THREE.DoubleSide});
   root.add(layerMesh(S,shape,bp,0,gh,gmt,seg,false),layerMesh(S,shape,bp,gh,T,smt,seg,true))}
@@ -369,22 +377,27 @@ function hAt(x,y){const N=R3.N,fx=clamp(x,0,1)*N,fy=clamp(y,0,1)*N,i=Math.min(N-
 function mesh3D(o){const d=OB[o.t],S=SP(),R=rng(o.id),g=new THREE.Group(),std=c=>new THREE.MeshStandardMaterial({color:c,roughness:.95});
  if(d.cat==='stone'){const geo=new THREE.IcosahedronGeometry(d.r,quality?3:2),p=geo.attributes.position,a=R()*9,b=R()*9,c=R()*9;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=1+.14*Math.sin(x*2.6+a)*Math.cos(y*2.2+b)+.1*Math.sin(z*3.3+c)+.04*Math.sin(x*8+c)*Math.sin(z*7+a);p.setXYZ(i,x*n,y*n*.62,z*n)}
-  geo.computeVertexNormals();const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:d.col,roughness:.9,map:tex('stone'),bumpMap:tex('stone'),bumpScale:quality?4:0}));m.position.y=d.r*.3;g.add(m)}
+  const cl=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const kk=1-.55*clamp((-.02-p.getY(i)/d.r)/.3,0,1);cl[i*3]=kk*.95;cl[i*3+1]=kk;cl[i*3+2]=kk*.85}geo.setAttribute('color',new THREE.BufferAttribute(cl,3));geo.computeVertexNormals();const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:d.col,vertexColors:true,roughness:.9,map:tex('stone'),bumpMap:tex('stone'),bumpScale:quality?4:0}));m.position.y=d.r*.3;g.add(m)}
  else if(o.t==='wd3'){const L=d.r,wm=woodMat(d.col),mk=(p,rad)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(v=>new THREE.Vector3(...v))),quality?32:20,rad,quality?10:7),wm);
   g.add(mk([[-L,.25,0],[-L*.5,1,.2],[-L*.1,2,-.1],[L*.45,3.2,.1],[L,4.2,0]],.32),mk([[-L*.55,.9,.2],[-L*.8,1.8,.5],[-L*.9,2.6,.4]],.17),mk([[-L*.1,2,-.1],[L*.2,2.3,-.7],[L*.45,2.1,-1.2]],.14),mk([[L*.45,3.2,.1],[L*.3,4,.3]],.1))}
  else if(d.cat==='wood'){const L=d.r,bd=o.t==='wd2'?.5:.08,cv=new THREE.CatmullRomCurve3([[-L,.12,0],[-L/3,.2+bd*.4,bd*.3],[L/3,.2+bd*.5,-bd*.3],[L,.1,0]].map(v=>new THREE.Vector3(...v)));
   const wm=woodMat(d.col);g.add(new THREE.Mesh(new THREE.TubeGeometry(cv,quality?28:18,.13,quality?10:7),wm));
   if(o.t==='wd2'){const br=new THREE.Mesh(new THREE.CylinderGeometry(.04,.08,.7,6),wm);br.position.set(0,.5,0);br.rotation.z=.9;g.add(br)}}
- else if(o.t==='pl1'){for(let i=0;i<9;i++){const l=new THREE.Mesh(new THREE.SphereGeometry(1,6,4),std(d.col)),a=i/9*6.283;l.scale.set(.09,.02,d.r*.7);l.rotation.order='YXZ';l.rotation.set(-.55,a,0);l.position.set(Math.sin(a)*d.r*.4,.3,Math.cos(a)*d.r*.4);g.add(l)}}
+ else if(o.t==='pl1'){const nf=quality?8:5,nl=quality?14:8,im=new THREE.InstancedMesh(new THREE.SphereGeometry(1,5,4),std(d.col),nf*nl*2),dm=new THREE.Object3D();let k=0;im.material.side=THREE.DoubleSide;
+  for(let f=0;f<nf;f++){const a=f/nf*6.283+R()*.3,L=d.r*(.8+R()*.4),ca=Math.cos(a),sa=Math.sin(a);
+   for(let j=1;j<=nl;j++){const t=j/nl,dist=L*t,y=.3+L*(1.1*t-.9*t*t),ll=(1-t*.75)*.22*d.r/.8;
+    for(const sg of[-1,1]){dm.position.set(sa*dist+ca*sg*ll,y,ca*dist-sa*sg*ll);dm.rotation.set(0,a,-sg*.25);dm.scale.set(ll,.012,.04);dm.updateMatrix();im.setMatrixAt(k++,dm.matrix)}}}
+  im.instanceMatrix.needsUpdate=true;g.add(im)}
  else if(o.t==='pl2'){const t=new THREE.Mesh(new THREE.CylinderGeometry(.04,.07,.9,6),std('#6b5240'));t.position.y=.45;g.add(t);
   [[.9,.38],[1.15,.3],[.7,.28]].forEach(([y,r],i)=>{const f=new THREE.Mesh(new THREE.SphereGeometry(r,8,6),std(d.col));f.position.set((i-1)*.15,y,(i%2-.5)*.2);g.add(f)})}
  else{for(let i=0;i<14;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.04,.7,4),std(d.col)),a=R()*6.283,rr=R()*d.r*.6;c.position.set(Math.cos(a)*rr,.3,Math.sin(a)*rr);c.rotation.set((R()-.5)*.6,0,(R()-.5)*.6);g.add(c)}}
- g.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});g.scale.setScalar(o.s);
+ g.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});
+ const wd=d.cat==='wood',bl=new THREE.Mesh(new THREE.PlaneGeometry(d.r*(wd?(o.t==='wd3'?2.4:4.2):2.8),d.r*(wd?1.6:2.8)),new THREE.MeshBasicMaterial({map:blobTex(),transparent:true,depthWrite:false,opacity:.5}));bl.rotation.x=-Math.PI/2;bl.position.y=.02;bl.renderOrder=1;g.add(bl);g.scale.setScalar(o.s);
  g.position.set((o.x-.5)*S,hAt(o.x,o.y),(o.y-.5)*S);g.rotation.y=-o.r;return g}
 function setLook(){if(!R3)return;const{L}=R3,S=SP(),n=look.night,soft=look.light==='soft';
- R3.scene.background=null;$('#v3').classList.toggle('night',n);if(R3.glass)R3.glass.envMapIntensity=n?.2:1.4;
- L.hemi.intensity=n?.6:soft?1:.55;L.hemi.color.set(n?0x8aa0c8:0xffffff);L.hemi.groundColor.set(n?0x2b323a:0xb9b6a8);
- L.sun.intensity=n?.12:soft?.55:1.05;L.sun.color.set(n?0x9bb4e0:0xfff4e0);
+ R3.scene.background=null;$('#v3').classList.toggle('night',n);if(R3.glass)R3.glass.envMapIntensity=n?.2:1;
+ L.hemi.intensity=n?.6:soft?.75:.45;L.hemi.color.set(n?0x8aa0c8:0xffffff);L.hemi.groundColor.set(n?0x2b323a:0xb9b6a8);
+ L.sun.intensity=n?.12:soft?.4:.8;L.sun.color.set(n?0x9bb4e0:0xfff4e0);
  const p={top:[0,2.2,.15],side:[1.4,.9,.6],soft:[.7,1.5,1]}[look.light];L.sun.position.set(p[0]*S*1.2,p[1]*S*1.2,p[2]*S*1.2);
  L.lamp.visible=n;if(R3.catcher)R3.catcher.material.opacity=n?.07:.22;L.lamp.position.set(0,S*.9,0);$('#dayN').classList.toggle('on',!n);$('#nightN').classList.toggle('on',n);render()}
 function shot(){if(!R3)return;const r=R3.renderer,pr=r.getPixelRatio();r.setPixelRatio(Math.max(2,devicePixelRatio));placeCam();R3.scene.background=new THREE.Color(look.night?0x0e1822:0xeef1ea);r.render(R3.scene,R3.camera);
@@ -404,12 +417,11 @@ $$('.tabs button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
 const setTool=t=>{tool=t;sel=[];buildLeft();draw2D();updUI()};
 $('#tSel').onclick=()=>setTool({k:'select'});
 $('#tErase').onclick=()=>setTool(tool.k==='erase'?{k:'select'}:{k:'erase'});
-$('#tRaise').onclick=()=>setTool(tool.k==='height'&&tool.dir>0?{k:'select'}:{k:'height',dir:1});
+$('#tHeight').onclick=()=>setTool(tool.k==='height'?{k:'select'}:{k:'height'});
 $('#tSmooth').onclick=()=>setTool(tool.k==='smooth'?{k:'select'}:{k:'smooth'});
-$('#hs').oninput=e=>hsv=+e.target.value;
+$('#hs').oninput=e=>{hsv=+e.target.value;$('#hsv').textContent=hsv};
 $('#layerSel').onchange=e=>{P.layer=+e.target.value;changed();if(R3)rebuild3D()};
 $('#gravSel').onchange=e=>{P.gravel=e.target.value;changed();if(R3)rebuild3D()};
-$('#tLower').onclick=()=>setTool(tool.k==='height'&&tool.dir<0?{k:'select'}:{k:'height',dir:-1});
 const TUT=[['素材を選んで置く','左の素材一覧から石・流木・植物をタップすると中央に置かれます（PCではキャンバスへドラッグも可）。置いた素材は、ドラッグで移動、角の四角で大きさ、上の丸で回転できます。Shiftを押しながらクリック、または空白をドラッグで囲むと、複数選べます。'],['ブラシで塗る','苔・砂・土は素材を選んでキャンバスをなぞって塗ります。大きさは右のスライダーで変え、消しゴムで消せます。「高く」「低く」で、土台の上に土を盛ったり削ったりできます。'],['元に戻す・やり直す','間違えたら「元に戻す」、戻しすぎたら「やり直す」を押します。PCでは Ctrl+Z / Ctrl+Shift+Z、コピーは Ctrl+C / V、削除は Delete キーも使えます。'],['3D表示','上の「3D表示」で完成イメージを確認できます。ドラッグで回転、ホイールやピンチで拡大・縮小。昼夜や照明の切り替え、画像の保存もできます。']];
 let ti=0;
 function tut(i){ti=i;$('#tutT').textContent=`${i+1}/${TUT.length} ${TUT[i][0]}`;$('#tutP').textContent=TUT[i][1];$('#tutBack').hidden=i===0;$('#tutNext').textContent=i===TUT.length-1?'はじめる':'次へ'}
