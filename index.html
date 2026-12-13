@@ -28,7 +28,8 @@
     <aside id="right" data-v="2d">
       <div class="p2">
         <div class="row"><button id="tSel">選択</button><button id="tErase">消しゴム</button></div>
-        <div class="row"><button id="tRaise">高く</button><button id="tLower">低く</button></div>
+        <div class="row"><button id="tRaise">高く</button><button id="tLower">低く</button><button id="tSmooth">ならす</button></div>
+        <label>高さの強さ<input id="hs" type="range" min="1" max="10" value="5"></label>
         <label>ブラシの大きさ<input id="bs" type="range" min="2" max="14" value="5"></label>
         <div class="row"><button id="bUndo">元に戻す</button><button id="bRedo">やり直す</button></div>
         <div class="row"><button id="mSimple" class="on">簡単モード</button><button id="mDetail">詳細モード</button></div>
@@ -47,6 +48,8 @@
       <div class="p3">
         <div class="row"><button id="dayN">昼</button><button id="nightN">夜</button></div>
         <label>照明<select id="lightSel"><option value="soft">やわらか</option><option value="top">真上</option><option value="side">斜め横</option></select></label>
+        <label>底の層<select id="layerSel"><option value="0">なし</option><option value="1">薄い</option><option value="2">標準</option><option value="3">厚い</option></select></label>
+        <label>砂利の色<select id="gravSel"><option value="black">黒</option><option value="brown">茶</option><option value="white">白</option></select></label>
         <label>3D品質<select id="qSel"><option value="0">軽量</option><option value="1" selected>標準</option><option value="2">高品質</option></select></label>
         <div class="row"><button id="vReset">視点リセット</button><button id="vShot">画像を保存</button></div>
       </div>

@@ -18,13 +18,15 @@ const MATS=[
  {id:3,cat:'moss',name:'スナゴケ',col:[140,176,96],h:.09},
  {id:4,cat:'soil',name:'白い砂',col:[222,212,186],h:.04},
  {id:5,cat:'soil',name:'黒土',col:[74,58,48],h:.07},
- {id:6,cat:'soil',name:'赤玉土',col:[170,112,74],h:.06}];
+ {id:6,cat:'soil',name:'赤玉土',col:[170,112,74],h:.06},
+ {id:7,cat:'moss',name:'スギゴケ',col:[58,118,48],h:.14}];
 const OBJS=[
  {id:'st1',cat:'stone',name:'丸い石',r:.9,col:'#9a9a94'},
  {id:'st2',cat:'stone',name:'黒い石',r:.7,col:'#4f5357'},
  {id:'st3',cat:'stone',name:'小石',r:.45,col:'#b9a98c'},
  {id:'wd1',cat:'wood',name:'まっすぐな流木',r:1.5,col:'#7a6350'},
  {id:'wd2',cat:'wood',name:'曲がった流木',r:1.2,col:'#8a7058'},
+ {id:'wd3',cat:'wood',name:'大きな流木',r:2.4,col:'#3d3029'},
  {id:'pl1',cat:'plant',name:'シダ',r:.8,col:'#3f7a3a'},
  {id:'pl2',cat:'plant',name:'小さな木',r:.7,col:'#5b8a3c'},
  {id:'pl3',cat:'plant',name:'草',r:.55,col:'#7aa04a'}];
@@ -33,7 +35,7 @@ const OB=Object.fromEntries(OBJS.map(o=>[o.id,o]));
 /* ---- 保存（ブラウザ内） ---- */
 const store={
  idx(){try{return JSON.parse(localStorage.getItem('mt:idx')||'[]')}catch{return[]}},
- load(id){try{const d=JSON.parse(localStorage.getItem('mt:p:'+id));d.grid=unb64(d.g);delete d.g;d.hgt=d.hg?unb64(d.hg):new Uint8Array(G*G);delete d.hg;return d}catch{return null}},
+ load(id){try{const d=JSON.parse(localStorage.getItem('mt:p:'+id));d.grid=unb64(d.g);delete d.g;d.hgt=d.hg?unb64(d.hg):new Uint8Array(G*G);delete d.hg;if(!d.hv){d.hgt=d.hgt.map(v=>Math.min(120,v*3));d.hv=2}return d}catch{return null}},
  put(p){const{grid,hgt,thumb,...rest}=p;localStorage.setItem('mt:p:'+p.id,JSON.stringify({...rest,g:b64(grid),hg:b64(hgt)}));
   const ix=this.idx().filter(m=>m.id!==p.id);ix.push({id:p.id,name:p.name,t:p.t,thumb});localStorage.setItem('mt:idx',JSON.stringify(ix))},
  del(id){localStorage.removeItem('mt:p:'+id);localStorage.setItem('mt:idx',JSON.stringify(this.idx().filter(m=>m.id!==id)))}
@@ -66,7 +68,7 @@ function flushCloud(){clearTimeout(cloudT);if(cloudUser&&P&&cs==='同期待ち')
 async function syncCloud(){if(!cloudUser||!T())return;cs='同期中';showStatus();
  try{cidx=(await getJSON(KI))||[];const loc=store.idx(),ids=new Set([...loc.map(m=>m.id),...cidx.map(m=>m.id)]);let up=false;
   for(const id of ids){const l=loc.find(m=>m.id===id),c=cidx.find(m=>m.id===id);
-   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const raw=await getJSON(KP+id);if(raw&&(raw.r||raw.g)){raw.grid=raw.r?unrle(unb64(raw.r)):unb64(raw.g);delete raw.g;delete raw.r;raw.hgt=raw.hr?unrle(unb64(raw.hr)):new Uint8Array(G*G);delete raw.hr;raw.thumb=thumbOf(raw);store.put(raw)}}
+   if(c&&(!l||c.t>l.t)){if(P&&P.id===id)continue;const raw=await getJSON(KP+id);if(raw&&(raw.r||raw.g)){raw.grid=raw.r?unrle(unb64(raw.r)):unb64(raw.g);delete raw.g;delete raw.r;raw.hgt=raw.hr?unrle(unb64(raw.hr)):new Uint8Array(G*G);delete raw.hr;if(!raw.hv){raw.hgt=raw.hgt.map(v=>Math.min(120,v*3));raw.hv=2}raw.thumb=thumbOf(raw);store.put(raw)}}
    else if(l&&(!c||l.t>c.t)){const p=store.load(id);if(p){p.thumb=l.thumb;await T().storage.set(KP+id,ser(p));upsert(cidx,p);up=true}}}
   if(up)await T().storage.set(KI,JSON.stringify(cidx));cs='同期済み';if(!$('#home').hidden)renderHome()}
  catch(e){cs='同期エラー';cloudErr(e)}showStatus()}
@@ -98,7 +100,7 @@ function changed(){draw2D();dirty3=true;scheduleSave();updUI()}
 /* ---- 作品の作成・保存 ---- */
 function newProject(shape,size,base){const grid=new Uint8Array(G*G);
  if(base)for(let i=0;i<G*G;i++)if(inside(shape,i%G,(i/G)|0))grid[i]=5;
- return{id:uid(),name:'名称未設定',shape,size,grid,hgt:new Uint8Array(G*G),objs:[],t:Date.now()}}
+ return{id:uid(),name:'名称未設定',shape,size,grid,hgt:new Uint8Array(G*G),hv:2,layer:2,gravel:'black',objs:[],t:Date.now()}}
 let st=null;
 function scheduleSave(){setStatus('saving');clearTimeout(st);st=setTimeout(()=>save(false),700)}
 function thumb(){draw2D(true);const c=h('canvas',{width:160,height:160});c.getContext('2d').drawImage(c2,0,0,160,160);const r=c.toDataURL('image/jpeg',.7);draw2D();return r}
@@ -121,7 +123,7 @@ const wz={n:0};
 function wiz(n){wz.n=n;const opt=(t,s,fn)=>h('button',{className:'opt',onclick:fn},h('b',{textContent:t}),h('small',{textContent:s}));
  $('#wizTitle').textContent=`${n+1}/3 ${['容器を選ぶ','大きさを選ぶ','最初の状態を選ぶ'][n]}`;
  let o;
- if(n===0)o=[opt('四角いガラス容器','',()=>{wz.shape='square';wiz(1)}),opt('丸いガラス容器','',()=>{wz.shape='round';wiz(1)})];
+ if(n===0)o=[opt('四角いガラス容器','',()=>{wz.shape='square';wiz(1)}),opt('丸いガラス容器','',()=>{wz.shape='round';wiz(1)}),opt('ボウル型ガラス容器','金魚鉢のような丸みのある容器',()=>{wz.shape='bowl';wiz(1)})];
  else if(n===1)o=[['s','小'],['m','中'],['l','大']].map(([k,t])=>opt(t,'',()=>{wz.size=k;wiz(2)}));
  else o=[opt('空','何も置かれていない状態から始めます',()=>start(false)),opt('基本の土台あり','黒土の層が敷かれた状態から始めます',()=>start(true))];
  $('#wizBody').replaceChildren(...o);$('#wizBack').hidden=n===0}
@@ -129,7 +131,7 @@ function start(base){$('#wiz').close();const p=newProject(wz.shape,wz.size,base)
 
 /* ---- エディタ ---- */
 function openEditor(p){P=p;H.u=[];H.r=[];sel=[];tool={k:'select'};dirty3=true;
- $('#home').hidden=true;$('#editor').hidden=false;$('#title').value=P.name;setStatus('saved');buildLeft();setView('2d');draw2D();updUI();try{if(!localStorage.getItem('mt:tut'))setTimeout(showTut,400)}catch{}}
+ $('#home').hidden=true;$('#editor').hidden=false;$('#title').value=P.name;$('#layerSel').value=String(P.layer|0);$('#gravSel').value=P.gravel||'black';setStatus('saved');buildLeft();setView('2d');draw2D();updUI();try{if(!localStorage.getItem('mt:tut'))setTimeout(showTut,400)}catch{}}
 function closeEditor(){const p=P;save(false);if(cloudUser&&p){clearTimeout(cloudT);cloudPush(p)}P=null;sel=[];$('#editor').hidden=true;$('#home').hidden=false;renderHome()}
 let cat='moss';
 const isActive=i=>tool.k==='brush'&&i.k==='mat'&&tool.mat===i.id;
@@ -141,46 +143,51 @@ function buildLeft(){
 function updUI(){
  $('#bUndo').disabled=$('#dUndo').disabled=!H.u.length;$('#bRedo').disabled=$('#dRedo').disabled=!H.r.length;
  $('#tSel').classList.toggle('on',tool.k==='select');$('#tErase').classList.toggle('on',tool.k==='erase');
- $('#tRaise').classList.toggle('on',tool.k==='height'&&tool.dir>0);$('#tLower').classList.toggle('on',tool.k==='height'&&tool.dir<0);
+ $('#tRaise').classList.toggle('on',tool.k==='height'&&tool.dir>0);$('#tLower').classList.toggle('on',tool.k==='height'&&tool.dir<0);$('#tSmooth').classList.toggle('on',tool.k==='smooth');
  $('#selp').hidden=!sel.length;$('#mSimple').classList.toggle('on',mode==='simple');$('#mDetail').classList.toggle('on',mode==='detail');
- $('#hint').textContent=view==='3d'?'ドラッグで回転、ホイール／ピンチで拡大・縮小':{select:'素材をタップ／ドラッグ。角で拡大縮小、上の丸で回転。空白をドラッグで範囲選択',brush:'ドラッグして塗ります',erase:'ドラッグして消します',height:tool.dir>0?'ドラッグして土を盛ります（土台のある所だけ）':'ドラッグして土を削ります'}[tool.k]}
+ $('#hint').textContent=view==='3d'?'ドラッグで回転、ホイール／ピンチで拡大・縮小':{select:'素材をタップ／ドラッグ。角で拡大縮小、上の丸で回転。空白をドラッグで範囲選択',brush:'ドラッグして塗ります',erase:'ドラッグして消します',height:tool.dir>0?'ドラッグで土を盛ります。タップで小山ができます（土台のある所だけ）':'ドラッグで土を削ります。タップでくぼみができます',smooth:'ドラッグで盛り上がりをなだらかにします'}[tool.k]}
 
 /* ---- 2D描画 ---- */
 const c2=$('#c2'),x2=c2.getContext('2d');c2.width=c2.height=CV;
 const paintCv=h('canvas',{width:PT,height:PT}),pcx=paintCv.getContext('2d'),tmp=h('canvas',{width:TS,height:TS}),tcx=tmp.getContext('2d');
-const NR=[17,15,13,6,19,22];
+const NR=[17,15,13,6,19,22,20];
 function nz(m,x,y){const a=hash(x,y),b=hash(x>>2,y>>2);
  if(m===1)return(a*.4+b*.6-.5)*2;
  if(m===2)return(hash(x>>3,y)*.7+a*.3-.5)*2;
  if(m===3)return(a-.5)*1.2;
  if(m===4)return(a-.5)*.6;
  if(m===5)return(a*.5+hash(x>>1,y>>1)*.5-.5)*2;
- const px=(x%7)-3,py=(y%7)-3;return Math.hypot(px,py)<2.6?.5+(a-.5)*.4:-.7}
+ if(m===6){const px=(x%7)-3,py=(y%7)-3;return Math.hypot(px,py)<2.6?.5+(a-.5)*.4:-.7}
+ return(a*.5+b*.5-.5)*2}
 function renderPaint(){const img=tcx.createImageData(TS,TS),d=img.data,hg=(gx,gy)=>P.hgt[clamp(gy,0,G-1)*G+clamp(gx,0,G-1)],
  hb=(fx,fy)=>{const x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0;return(hg(x0,y0)*(1-tx)+hg(x0+1,y0)*tx)*(1-ty)+(hg(x0,y0+1)*(1-tx)+hg(x0+1,y0+1)*tx)*ty};
  for(let y=0;y<TS;y++)for(let x=0;x<TS;x++){const gx=(x*G/TS)|0,gy=(y*G/TS)|0,m=P.grid[gy*G+gx],i=(y*TS+x)*4;if(!m)continue;
-  const c=MATS[m-1].col,n=nz(m,x,y)*NR[m-1],fx=x*G/TS-.5,fy=y*G/TS-.5,b=1+hb(fx,fy)*.012+(hb(fx+1,fy+1)-hb(fx-1,fy-1))*.03;
+  const c=MATS[m-1].col,n=nz(m,x,y)*NR[m-1],fx=x*G/TS-.5,fy=y*G/TS-.5,hv=hb(fx,fy),b=(1+hv*.004+(hb(fx+1,fy+1)-hb(fx-1,fy-1))*.012)*(hv>3&&Math.floor(hv/12)!==Math.floor(hb(fx+.8,fy+.8)/12)?.86:1);
   d[i]=(c[0]+n)*b;d[i+1]=(c[1]+n)*b;d[i+2]=(c[2]+n)*b;d[i+3]=255}
  tcx.putImageData(img,0,0);pcx.clearRect(0,0,PT,PT);pcx.imageSmoothingEnabled=true;pcx.drawImage(tmp,0,0,PT,PT)}
 function drawObj(o){const d=OB[o.t],k=CV/SP(),r=d.r*o.s*k,R=rng(o.id);
  x2.save();x2.translate(o.x*CV,o.y*CV);x2.rotate(o.r);x2.fillStyle=d.col;x2.strokeStyle='rgba(0,0,0,.35)';x2.lineWidth=2;
  if(d.cat==='stone'){x2.beginPath();for(let i=0;i<12;i++){const a=i/12*6.283,rr=r*(.8+R()*.25),px=Math.cos(a)*rr,py=Math.sin(a)*rr*.85;i?x2.lineTo(px,py):x2.moveTo(px,py)}x2.closePath();x2.fill();x2.stroke()}
- else if(d.cat==='wood'){x2.lineCap='round';x2.strokeStyle=d.col;x2.lineWidth=Math.max(6,r*.2);x2.beginPath();x2.moveTo(-r,0);o.t==='wd2'?x2.quadraticCurveTo(0,-r*.5,r,0):x2.lineTo(r,0);x2.stroke()}
+ else if(d.cat==='wood'){x2.lineCap='round';x2.strokeStyle=d.col;x2.lineWidth=Math.max(6,r*.2);x2.beginPath();x2.moveTo(-r,0);o.t==='wd2'?x2.quadraticCurveTo(0,-r*.5,r,0):o.t==='wd3'?x2.quadraticCurveTo(-r*.2,-r*.4,r,-r*.1):x2.lineTo(r,0);x2.stroke();if(o.t==='wd3'){x2.lineWidth=Math.max(4,r*.1);x2.beginPath();x2.moveTo(-r*.3,-r*.18);x2.lineTo(-r*.5,-r*.5);x2.moveTo(r*.3,-r*.18);x2.lineTo(r*.15,r*.28);x2.stroke()}}
  else if(o.t==='pl1'){for(let i=0;i<9;i++){x2.save();x2.rotate(i/9*6.283);x2.beginPath();x2.ellipse(r*.5,0,r*.5,r*.12,0,0,7);x2.fill();x2.stroke();x2.restore()}}
  else if(o.t==='pl2'){x2.beginPath();x2.arc(0,0,r,0,7);x2.fill();x2.stroke();x2.fillStyle='rgba(255,255,255,.25)';x2.beginPath();x2.arc(-r*.2,-r*.2,r*.5,0,7);x2.fill()}
  else{x2.strokeStyle=d.col;x2.lineWidth=3;x2.lineCap='round';for(let i=0;i<14;i++){const a=R()*6.283,rr=R()*r*.5;x2.beginPath();x2.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);x2.lineTo(Math.cos(a)*(rr+r*.45),Math.sin(a)*(rr+r*.45));x2.stroke()}}
  x2.restore()}
 function draw2D(clean){if(!P)return;renderPaint();x2.clearRect(0,0,CV,CV);x2.fillStyle='#f1f2ea';x2.fillRect(0,0,CV,CV);x2.drawImage(paintCv,0,0,CV,CV);
  P.objs.forEach(drawObj);
- if(P.shape==='round'){x2.beginPath();x2.rect(0,0,CV,CV);x2.arc(CV/2,CV/2,CV/2-1,0,7);x2.fillStyle='#faf9f6';x2.fill('evenodd');x2.beginPath();x2.arc(CV/2,CV/2,CV/2-2,0,7);x2.strokeStyle='#9fb5ad';x2.lineWidth=3;x2.stroke()}
+ if(P.shape!=='square'){x2.beginPath();x2.rect(0,0,CV,CV);x2.arc(CV/2,CV/2,CV/2-1,0,7);x2.fillStyle='#faf9f6';x2.fill('evenodd');x2.beginPath();x2.arc(CV/2,CV/2,CV/2-2,0,7);x2.strokeStyle='#9fb5ad';x2.lineWidth=3;x2.stroke()}
  else{x2.strokeStyle='#9fb5ad';x2.lineWidth=4;x2.strokeRect(2,2,CV-4,CV-4)}
  if(!clean)drawSel()}
-function fit(o){o.x=clamp(o.x,.02,.98);o.y=clamp(o.y,.02,.98);if(P.shape==='round'){const dx=o.x-.5,dy=o.y-.5,d=Math.hypot(dx,dy);if(d>.46){o.x=.5+dx/d*.46;o.y=.5+dy/d*.46}}}
-function paint(px,py){const cx=px/CV*G,cy=py/CV*G,r=bs,k=tool.k,m=k==='erase'?0:tool.mat;let ch=false;
+function fit(o){o.x=clamp(o.x,.02,.98);o.y=clamp(o.y,.02,.98);if(P.shape!=='square'){const dx=o.x-.5,dy=o.y-.5,d=Math.hypot(dx,dy);if(d>.46){o.x=.5+dx/d*.46;o.y=.5+dy/d*.46}}}
+let hsv=5;
+function paint(px,py){const cx=px/CV*G,cy=py/CV*G,r=bs,k=tool.k,m=k==='erase'?0:tool.mat,g=(a,b)=>P.hgt[clamp(b,0,G-1)*G+clamp(a,0,G-1)];let ch=false;
  for(let y=Math.max(0,Math.floor(cy-r-1));y<=Math.min(G-1,cy+r+1);y++)for(let x=Math.max(0,Math.floor(cx-r-1));x<=Math.min(G-1,cx+r+1);x++){
   const lim=r*(.78+.22*hash(x,y)),dd=Math.hypot(x+.5-cx,y+.5-cy);if(dd>lim||!inside(P.shape,x,y))continue;
   const i=y*G+x,f=1-dd/lim;
-  if(k==='height'){if(!P.grid[i])continue;const inc=f>.7?2:f>.35?1:0;if(!inc)continue;const nv=clamp(P.hgt[i]+tool.dir*inc,0,40);if(nv!==P.hgt[i]){commit();P.hgt[i]=nv;ch=true}}
+  if(k==='height'||k==='smooth'){if(!P.grid[i])continue;const cur=P.hgt[i];let nv;
+   if(k==='height')nv=clamp(cur+Math.round(f*f*hsv*1.5*tool.dir),0,120);
+   else{const av=(g(x-1,y)+g(x+1,y)+g(x,y-1)+g(x,y+1)+cur*2)/6;nv=Math.round(cur+(av-cur)*clamp(f*1.5,0,1))}
+   if(nv!==cur){commit();P.hgt[i]=nv;ch=true}}
   else if(P.grid[i]!==m){commit();P.grid[i]=m;if(!m)P.hgt[i]=0;ch=true}}
  return ch}
 
@@ -188,7 +195,7 @@ function paint(px,py){const cx=px/CV*G,cy=py/CV*G,r=bs,k=tool.k,m=k==='erase'?0:
 let stroke=false,last=null,drag=null;const guide={v:false,h:false};
 const pt=e=>{const b=c2.getBoundingClientRect();return[(e.clientX-b.left)/b.width*CV,(e.clientY-b.top)/b.height*CV]};
 const upx=()=>{const w=c2.getBoundingClientRect().width;return w?CV/w:1.5};
-function box(o){const d=OB[o.t],r=d.r*o.s*CV/SP();return d.cat==='wood'?{cx:o.x*CV,cy:o.y*CV,hw:r,hh:Math.max(r*.22,8)}:{cx:o.x*CV,cy:o.y*CV,hw:Math.max(r,10),hh:Math.max(r,10)}}
+function box(o){const d=OB[o.t],r=d.r*o.s*CV/SP();return d.cat==='wood'?{cx:o.x*CV,cy:o.y*CV,hw:r,hh:Math.max(r*(o.t==='wd3'?.45:.22),8)}:{cx:o.x*CV,cy:o.y*CV,hw:Math.max(r,10),hh:Math.max(r,10)}}
 function handles(o){const b=box(o),c=Math.cos(o.r),s=Math.sin(o.r),pad=4*upx(),W=(lx,ly)=>({x:b.cx+lx*c-ly*s,y:b.cy+lx*s+ly*c});
  return{corners:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx,sy])=>W(sx*(b.hw+pad),sy*(b.hh+pad))),rot:W(0,-(b.hh+pad)-26*upx())}}
 function hitHandle(x,y){const o=one();if(!o)return null;const H_=handles(o),R=16*upx();
@@ -271,20 +278,20 @@ function noiseCv(w,hh,sx,sy,oct,lo,hi){const c=h('canvas',{width:w,height:hh}),c
   const g=lo+n/s*(hi-lo),i=(y*w+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=g;im.data[i+3]=255}
  cx.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 const TX={};
-const tex=k=>TX[k]||(TX[k]=k==='stone'?noiseCv(256,256,6,6,5,70,235):(()=>{const t=noiseCv(256,128,2,20,4,110,255);t.repeat.set(3,1);return t})());
+const tex=k=>TX[k]||(TX[k]=k==='stone'?noiseCv(256,256,6,6,5,70,235):k==='soil'?noiseCv(256,256,14,14,4,70,170):(()=>{const t=noiseCv(256,128,2,20,4,110,255);t.repeat.set(3,1);return t})());
 const woodMat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.95,map:tex('wood'),bumpMap:tex('wood'),bumpScale:quality?3:0});
 function makeEnv(r){const cv=h('canvas',{width:512,height:256}),cx=cv.getContext('2d'),g=cx.createLinearGradient(0,0,0,256);
  g.addColorStop(0,'#dce8f2');g.addColorStop(.5,'#ffffff');g.addColorStop(.52,'#b9b5a9');g.addColorStop(1,'#6e6a60');cx.fillStyle=g;cx.fillRect(0,0,512,256);
  cx.fillStyle='rgba(255,255,255,.95)';cx.fillRect(60,40,90,50);cx.fillRect(330,30,120,40);
  const t=new THREE.CanvasTexture(cv);t.mapping=THREE.EquirectangularReflectionMapping;const pm=new THREE.PMREMGenerator(r),env=pm.fromEquirectangular(t).texture;pm.dispose();t.dispose();return env}
-const TUFT={1:{per:[3,7],s:1.5,y:.95},2:{per:[3,6],s:1.1,y:.28,stretch:2.4},3:{per:[5,12],s:.6,y:.5},5:{per:[2,4],s:.55,y:.8},6:{per:[3,6],s:.55,y:1,sph:1}};
+const TUFT={1:{per:[3,7],s:1.5,y:.95},2:{per:[3,6],s:1.1,y:.28,stretch:2.4},3:{per:[5,12],s:.6,y:.5},5:{per:[2,4],s:.55,y:.8},6:{per:[3,6],s:.55,y:1,sph:1},7:{per:[3,6],s:1,y:10,cone:1}};
 function addTufts(){const q=quality;if(!q)return;const S=SP(),by={};
  for(let i=0;i<G*G;i++){const m=P.grid[i];if(m&&TUFT[m])(by[m]=by[m]||[]).push(i)}
  for(const m in by){const T_=TUFT[m],cells=by[m],n=Math.min(cells.length*T_.per[q-1],q===2?7000:3000),mt=MATS[m-1];
-  const im=new THREE.InstancedMesh(T_.sph?new THREE.SphereGeometry(1,6,5):new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({roughness:T_.sph?.6:1}),n),R=rng(P.id+'t'+m),d=new THREE.Object3D(),col=new THREE.Color();
+  const im=new THREE.InstancedMesh(T_.cone?new THREE.ConeGeometry(.8,1,5):T_.sph?new THREE.SphereGeometry(1,6,5):new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({roughness:T_.sph?.6:1}),n),R=rng(P.id+'t'+m),d=new THREE.Object3D(),col=new THREE.Color();
   for(let k=0;k<n;k++){const i=cells[(R()*cells.length)|0],cx=(i%G+R())/G,cy=(((i/G)|0)+R())/G,s=S/G*T_.s*(.8+R()*.6);
-   d.position.set((cx-.5)*S,hAt(cx,cy)+s*T_.y*.3,(cy-.5)*S);
-   if(T_.stretch)d.rotation.set(0,R()*6.28,0);else d.rotation.set(R()*3,R()*3,R()*3);
+   d.position.set((cx-.5)*S,hAt(cx,cy)+s*T_.y*(T_.cone?.45:.3),(cy-.5)*S);
+   if(T_.stretch)d.rotation.set(0,R()*6.28,0);else if(T_.cone)d.rotation.set((R()-.5)*.5,R()*6.28,(R()-.5)*.5);else d.rotation.set(R()*3,R()*3,R()*3);
    d.scale.set(s*(T_.stretch||1),s*T_.y*(.7+.5*R()),s);d.updateMatrix();im.setMatrixAt(k,d.matrix);
    col.setRGB(mt.col[0]/255,mt.col[1]/255,mt.col[2]/255);col.offsetHSL((R()-.5)*.03,(R()-.5)*.1,(R()-.5)*.12);im.setColorAt(k,col)}
   im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;im.receiveShadow=true;R3.tufts.add(im)}}
@@ -313,26 +320,48 @@ function init3D(){if(R3)return true;
  new ResizeObserver(()=>{resize3D();render()}).observe($('#v3'));
  return true}
 function rebuild3D(){build3D();sync3D();setLook();resize3D();render()}
-function build3D(){const{root,renderer}=R3,S=SP(),Hh=S*.75,q=quality,seg=[24,48,64][q];
- root.traverse(o=>{o.geometry&&o.geometry.dispose()});root.clear();R3.pid=P.id;R3.N=[32,48,64][q];
+const lk=()=>[P.shape,P.size,P.layer|0,P.gravel||'black'].join();
+const BP=[[.62,0],[.8,.04],[.93,.08],[1,.12],[1.08,.28],[1.12,.45],[1.08,.65],[.95,.82],[.82,1]];
+function bowlGeom(S){const R=S/2,H=S*.85,c=new THREE.CatmullRomCurve3(BP.map(([r,t])=>new THREE.Vector3(R*r,H*t,0)));return{H,pts:c.getPoints(48).map(v=>new THREE.Vector2(v.x,v.y))}}
+const bowlR=(pts,y)=>{for(let i=1;i<pts.length;i++)if(y<=pts[i].y){const a=pts[i-1],b=pts[i];return a.x+(b.x-a.x)*(y-a.y)/((b.y-a.y)||1)}return pts[pts.length-1].x};
+const GC={black:[34,34,38],brown:[112,86,62],white:[224,220,208]};
+function pebbleTex(rgb){const key='pb'+rgb;if(TX[key])return TX[key];const c=h('canvas',{width:256,height:256}),x=c.getContext('2d'),R_=rng(key);x.fillStyle=`rgb(${rgb})`;x.fillRect(0,0,256,256);
+ for(let i=0;i<1400;i++){const l=(R_()-.5)*90,px=R_()*256,py=R_()*256,r=2+R_()*4;x.fillStyle=`rgb(${rgb.map(v=>clamp(v+l,0,255)|0)})`;x.beginPath();x.ellipse(px,py,r,r*.8,R_()*3,0,7);x.fill();x.strokeStyle='rgba(0,0,0,.25)';x.stroke()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return TX[key]=t}
+function layerMesh(S,shape,bp,y1,y2,mat,seg,cap){let m;const hh=y2-y1;
+ if(shape==='square'){m=new THREE.Mesh(new THREE.BoxGeometry(S-.02,hh,S-.02),mat);m.position.y=y1+hh/2}
+ else if(shape==='round'){m=new THREE.Mesh(new THREE.CylinderGeometry(S/2-.01,S/2-.01,hh,seg),mat);m.position.y=y1+hh/2}
+ else{const p=[];for(let k=0;k<=6;k++){const y=y1+hh*k/6;p.push(new THREE.Vector2(bowlR(bp.pts,y)*.995,y))}m=new THREE.Group();m.add(new THREE.Mesh(new THREE.LatheGeometry(p,seg),mat));
+  if(cap){const c=new THREE.Mesh(new THREE.CircleGeometry(p[p.length-1].x,seg),mat);c.rotation.x=-Math.PI/2;c.position.y=y2;m.add(c)}}
+ m.traverse(o=>{if(o.isMesh)o.receiveShadow=true});return m}
+function build3D(){const{root,renderer}=R3,S=SP(),q=quality,seg=[24,48,64][q],shape=P.shape,bowl=shape==='bowl',bp=bowl?bowlGeom(S):null,Hh=bowl?bp.H:S*.75;
+ root.traverse(o=>{o.geometry&&o.geometry.dispose()});root.clear();R3.pid=P.id;R3.lk=lk();R3.N=[32,48,64][q];
  renderer.setPixelRatio([1,Math.min(devicePixelRatio,1.5),Math.min(devicePixelRatio,2)][q]);renderer.shadowMap.enabled=q>0;
- R3.env=R3.env||(q?makeEnv(renderer):null);const glass=q?new THREE.MeshPhysicalMaterial({color:0xeaf5f5,transparent:true,opacity:q===2?.2:.17,roughness:.02,clearcoat:1,envMap:R3.env,envMapIntensity:look.night?.2:1.4,side:THREE.DoubleSide,depthWrite:false}):new THREE.MeshLambertMaterial({color:0xcfe3e6,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false});R3.glass=glass;
- const rimM=new THREE.LineBasicMaterial({color:0x8fa89f}),round=P.shape==='round',pts=[];
- const base=new THREE.Mesh(round?new THREE.CylinderGeometry(S/2+.5,S/2+.5,.4,seg):new THREE.BoxGeometry(S+1,.4,S+1),new THREE.MeshStandardMaterial({color:0xe4e2da,roughness:.8}));base.position.y=-.2;base.receiveShadow=true;root.add(base);
+ R3.env=R3.env||(q?makeEnv(renderer):null);
+ const glass=q?new THREE.MeshPhysicalMaterial({color:0xeaf5f5,transparent:true,opacity:q===2?.2:.17,roughness:.02,clearcoat:1,envMap:R3.env,envMapIntensity:look.night?.2:1.4,side:THREE.DoubleSide,depthWrite:false}):new THREE.MeshLambertMaterial({color:0xcfe3e6,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false});R3.glass=glass;
+ const rimM=new THREE.LineBasicMaterial({color:0x8fa89f}),pts=[],bRad=bowl?bp.pts[0].x:S/2;
+ const base=new THREE.Mesh(shape==='square'?new THREE.BoxGeometry(S+1,.4,S+1):new THREE.CylinderGeometry(bRad+.5,bRad+.5,.4,seg),new THREE.MeshStandardMaterial({color:0xe4e2da,roughness:.8}));base.position.y=-.2;base.receiveShadow=true;root.add(base);
  if(q){const sh=new THREE.Mesh(new THREE.PlaneGeometry(S*5,S*5),new THREE.ShadowMaterial({opacity:.22}));sh.rotation.x=-Math.PI/2;sh.position.y=-.41;sh.receiveShadow=true;root.add(sh);R3.catcher=sh}else R3.catcher=null;
- if(round){const w=new THREE.Mesh(new THREE.CylinderGeometry(S/2,S/2,Hh,seg,1,true),glass);w.position.y=Hh/2;root.add(w);for(let i=0;i<seg;i++){const a=i/seg*6.283;pts.push(new THREE.Vector3(Math.cos(a)*S/2,Hh,Math.sin(a)*S/2))}}
- else{[[0,1],[Math.PI/2,1],[Math.PI,1],[-Math.PI/2,1]].forEach(([a])=>{const w=new THREE.Mesh(new THREE.PlaneGeometry(S,Hh),glass);w.position.set(Math.sin(a)*S/2,Hh/2,Math.cos(a)*S/2);w.rotation.y=a;root.add(w)});
+ if(bowl){root.add(new THREE.Mesh(new THREE.LatheGeometry(bp.pts,seg),glass));const rt=bp.pts[bp.pts.length-1].x;for(let i=0;i<seg;i++){const a=i/seg*6.283;pts.push(new THREE.Vector3(Math.cos(a)*rt,Hh,Math.sin(a)*rt))}}
+ else if(shape==='round'){const w=new THREE.Mesh(new THREE.CylinderGeometry(S/2,S/2,Hh,seg,1,true),glass);w.position.y=Hh/2;root.add(w);for(let i=0;i<seg;i++){const a=i/seg*6.283;pts.push(new THREE.Vector3(Math.cos(a)*S/2,Hh,Math.sin(a)*S/2))}}
+ else{[0,Math.PI/2,Math.PI,-Math.PI/2].forEach(a=>{const w=new THREE.Mesh(new THREE.PlaneGeometry(S,Hh),glass);w.position.set(Math.sin(a)*S/2,Hh/2,Math.cos(a)*S/2);w.rotation.y=a;root.add(w)});
   [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([x,z])=>pts.push(new THREE.Vector3(x*S/2,Hh,z*S/2)))}
  root.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),rimM));
+ const T=[0,.06,.1,.16][P.layer|0]*S;
+ if(T>0){const gh=T*.55,rep=Math.max(2,Math.round(S/2)),gt=pebbleTex(GC[P.gravel||'black']).clone(),st=tex('soil').clone();gt.needsUpdate=st.needsUpdate=true;gt.repeat.set(rep,1);st.repeat.set(rep,1);
+  const gmt=new THREE.MeshStandardMaterial({map:gt,bumpMap:gt,bumpScale:q?3:0,roughness:.9,side:THREE.DoubleSide}),smt=new THREE.MeshStandardMaterial({color:0x6b5646,map:st,bumpMap:st,bumpScale:q?2:0,roughness:1,side:THREE.DoubleSide});
+  root.add(layerMesh(S,shape,bp,0,gh,gmt,seg,false),layerMesh(S,shape,bp,gh,T,smt,seg,true))}
+ const f=bowl?bowlR(bp.pts,T)/(S/2):1,land=new THREE.Group();land.position.y=T+.003;land.scale.set(f,1,f);R3.land=land;root.add(land);
  const N=R3.N,gg=new THREE.PlaneGeometry(S,S,N,N);gg.rotateX(-Math.PI/2);R3.gg=gg;R3.hv=new Float32Array((N+1)*(N+1));
  R3.tex=new THREE.CanvasTexture(paintCv);R3.tex.anisotropy=4;
- const gm=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:R3.tex,alphaTest:.5,roughness:1,bumpMap:R3.tex,bumpScale:q?3:0}));gm.castShadow=gm.receiveShadow=true;root.add(gm);R3.tufts=new THREE.Group();root.add(R3.objs,R3.tufts);
+ const gm=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:R3.tex,alphaTest:.5,roughness:1,bumpMap:R3.tex,bumpScale:q?3:0}));gm.castShadow=gm.receiveShadow=true;land.add(gm);
+ R3.tufts=new THREE.Group();land.add(R3.objs,R3.tufts);
  const hemi=new THREE.HemisphereLight(0xffffff,0xb9b6a8,.8),sun=new THREE.DirectionalLight(0xffffff,1),lamp=new THREE.PointLight(0xffc98a,1,S*4);
  sun.castShadow=q>0;sun.shadow.mapSize.set(q===2?2048:1024,q===2?2048:1024);const sc=sun.shadow.camera;sc.left=sc.bottom=-S*1.4;sc.right=sc.top=S*1.4;sc.near=.5;sc.far=S*6;sun.shadow.bias=-.0005;
  R3.L={hemi,sun,lamp};root.add(hemi,sun,lamp)}
 function sync3D(){if(!R3)return;renderPaint();R3.tex.needsUpdate=true;const N=R3.N,S=SP(),k=S/10,pos=R3.gg.attributes.position;
  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){let s=0;const cx=Math.round(i*G/N),cy=Math.round(j*G/N);
-  for(const dx of[-1,0])for(const dy of[-1,0]){const ci=clamp(cy+dy,0,G-1)*G+clamp(cx+dx,0,G-1),m=P.grid[ci];if(m)s+=MATS[m-1].h*k+P.hgt[ci]*S/100}
+  for(const dx of[-1,0])for(const dy of[-1,0]){const ci=clamp(cy+dy,0,G-1)*G+clamp(cx+dx,0,G-1),m=P.grid[ci];if(m)s+=MATS[m-1].h*k+P.hgt[ci]*S/300}
   const y=s/4,idx=j*(N+1)+i;R3.hv[idx]=y;pos.setY(idx,y)}
  pos.needsUpdate=true;R3.gg.computeVertexNormals();R3.tufts.children.forEach(m=>{m.geometry.dispose();m.material.dispose()});R3.tufts.clear();addTufts();R3.objs.clear();P.objs.forEach(o=>R3.objs.add(mesh3D(o)));dirty3=false}
 function hAt(x,y){const N=R3.N,fx=clamp(x,0,1)*N,fy=clamp(y,0,1)*N,i=Math.min(N-1,fx|0),j=Math.min(N-1,fy|0),tx=fx-i,ty=fy-j,v=(a,b)=>R3.hv[b*(N+1)+a];
@@ -341,6 +370,8 @@ function mesh3D(o){const d=OB[o.t],S=SP(),R=rng(o.id),g=new THREE.Group(),std=c=
  if(d.cat==='stone'){const geo=new THREE.IcosahedronGeometry(d.r,quality?3:2),p=geo.attributes.position,a=R()*9,b=R()*9,c=R()*9;
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=1+.14*Math.sin(x*2.6+a)*Math.cos(y*2.2+b)+.1*Math.sin(z*3.3+c)+.04*Math.sin(x*8+c)*Math.sin(z*7+a);p.setXYZ(i,x*n,y*n*.62,z*n)}
   geo.computeVertexNormals();const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:d.col,roughness:.9,map:tex('stone'),bumpMap:tex('stone'),bumpScale:quality?4:0}));m.position.y=d.r*.3;g.add(m)}
+ else if(o.t==='wd3'){const L=d.r,wm=woodMat(d.col),mk=(p,rad)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(v=>new THREE.Vector3(...v))),quality?32:20,rad,quality?10:7),wm);
+  g.add(mk([[-L,.25,0],[-L*.5,1,.2],[-L*.1,2,-.1],[L*.45,3.2,.1],[L,4.2,0]],.32),mk([[-L*.55,.9,.2],[-L*.8,1.8,.5],[-L*.9,2.6,.4]],.17),mk([[-L*.1,2,-.1],[L*.2,2.3,-.7],[L*.45,2.1,-1.2]],.14),mk([[L*.45,3.2,.1],[L*.3,4,.3]],.1))}
  else if(d.cat==='wood'){const L=d.r,bd=o.t==='wd2'?.5:.08,cv=new THREE.CatmullRomCurve3([[-L,.12,0],[-L/3,.2+bd*.4,bd*.3],[L/3,.2+bd*.5,-bd*.3],[L,.1,0]].map(v=>new THREE.Vector3(...v)));
   const wm=woodMat(d.col);g.add(new THREE.Mesh(new THREE.TubeGeometry(cv,quality?28:18,.13,quality?10:7),wm));
   if(o.t==='wd2'){const br=new THREE.Mesh(new THREE.CylinderGeometry(.04,.08,.7,6),wm);br.position.set(0,.5,0);br.rotation.z=.9;g.add(br)}}
@@ -361,7 +392,7 @@ function shot(){if(!R3)return;const r=R3.renderer,pr=r.getPixelRatio();r.setPixe
   const a=h('a',{href:URL.createObjectURL(b),download:(P.name||'terrarium')+'.png'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},'image/png');R3.scene.background=null}
 function setView(v){view=v;$('#work').dataset.v=v;$('#right').dataset.v=v;$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
  c2.hidden=v!=='2d';$('#v3').hidden=v!=='3d';$$('aside').forEach(a=>a.classList.remove('open'));
- if(v==='3d'&&init3D()){if(R3.pid!==P.id){resetView();rebuild3D()}else{if(dirty3)sync3D();resize3D();render()}}
+ if(v==='3d'&&init3D()){if(R3.pid!==P.id||R3.lk!==lk()){resetView();rebuild3D()}else{if(dirty3)sync3D();resize3D();render()}}
  updUI()}
 
 /* ---- イベント接続 ---- */
@@ -374,6 +405,10 @@ const setTool=t=>{tool=t;sel=[];buildLeft();draw2D();updUI()};
 $('#tSel').onclick=()=>setTool({k:'select'});
 $('#tErase').onclick=()=>setTool(tool.k==='erase'?{k:'select'}:{k:'erase'});
 $('#tRaise').onclick=()=>setTool(tool.k==='height'&&tool.dir>0?{k:'select'}:{k:'height',dir:1});
+$('#tSmooth').onclick=()=>setTool(tool.k==='smooth'?{k:'select'}:{k:'smooth'});
+$('#hs').oninput=e=>hsv=+e.target.value;
+$('#layerSel').onchange=e=>{P.layer=+e.target.value;changed();if(R3)rebuild3D()};
+$('#gravSel').onchange=e=>{P.gravel=e.target.value;changed();if(R3)rebuild3D()};
 $('#tLower').onclick=()=>setTool(tool.k==='height'&&tool.dir<0?{k:'select'}:{k:'height',dir:-1});
 const TUT=[['素材を選んで置く','左の素材一覧から石・流木・植物をタップすると中央に置かれます（PCではキャンバスへドラッグも可）。置いた素材は、ドラッグで移動、角の四角で大きさ、上の丸で回転できます。Shiftを押しながらクリック、または空白をドラッグで囲むと、複数選べます。'],['ブラシで塗る','苔・砂・土は素材を選んでキャンバスをなぞって塗ります。大きさは右のスライダーで変え、消しゴムで消せます。「高く」「低く」で、土台の上に土を盛ったり削ったりできます。'],['元に戻す・やり直す','間違えたら「元に戻す」、戻しすぎたら「やり直す」を押します。PCでは Ctrl+Z / Ctrl+Shift+Z、コピーは Ctrl+C / V、削除は Delete キーも使えます。'],['3D表示','上の「3D表示」で完成イメージを確認できます。ドラッグで回転、ホイールやピンチで拡大・縮小。昼夜や照明の切り替え、画像の保存もできます。']];
 let ti=0;

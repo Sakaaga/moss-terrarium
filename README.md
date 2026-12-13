@@ -5,6 +5,7 @@
 - ビルド不要の静的サイト（`index.html` / `style.css` / `app.js`、3Dは three.js r128 をCDNから読み込み）
 - 作品はブラウザ内（localStorage）に自動保存。Tsukuttaでログインするとクラウド（Tsukutta storage）にも保存
 - お知らせは `notices.json` を編集して追加（既読管理は端末ごと）
+- 容器: 四角・丸・ボウル型。底の砂利・土の層（厚さと砂利の色を選択）
 - Cloudflare Pages: ビルドコマンドなし、出力ディレクトリは `/`
 - コードスキャン: GitHub CodeQL（`.github/workflows/codeql.yml`）
 
