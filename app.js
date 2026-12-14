@@ -471,5 +471,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){save(false
 $('#btnNotice').onclick=()=>showNotices(false);$('#nClose').onclick=()=>$('#notice').close();$('#notice').addEventListener('close',markRead);
 $('#btnList').onclick=()=>$('#cards').scrollIntoView({behavior:'smooth'});
 document.body.dataset.mode=mode;renderHome();loadNotices();
-if(T())T().onAuthChange(u=>{cloudUser=u;cidx=null;cs='';showStatus();if(u)migrateOld().then(syncCloud)});
+let hooked=false;
+function hookAuth(){if(hooked||!T())return;hooked=true;T().onAuthChange(u=>{cloudUser=u;cidx=null;cs='';showStatus();if(u)migrateOld().then(syncCloud)})}
+// Tsukutta SDKが読み込めなかったときの再試行（広告ブロッカー・通信エラー等で空白になるのを防ぐ）
+function loadSdk(manual){const box=$('#login');if(!box||T())return;
+ const s=h('script',{src:'https://tsukutta.app/sdk/v1.js?r='+Date.now()});s.setAttribute('data-app-id','b4e89fc6-75b5-4ce9-84c8-c499ee2a2545');
+ s.onload=()=>{box.textContent='';box.removeAttribute('data-tsukutta-login-mounted');hookAuth();if(T()&&!box.querySelector('.tsk-login'))T().renderLoginButton(box,{label:'ログイン'})};
+ s.onerror=()=>{showSdkRetry();if(manual)toast('Tsukuttaに接続できませんでした。広告ブロッカーなどを確認して、もう一度お試しください。')};
+ document.head.append(s)}
+function showSdkRetry(){const box=$('#login');if(!box||T()||box.querySelector('button'))return;box.append(h('button',{textContent:'ログインを読み込めませんでした（再試行）',onclick:e=>{e.currentTarget.remove();loadSdk(true)}}))}
+hookAuth();
+if(!T()){setTimeout(()=>{if(!T())loadSdk(false)},1500)};
 
