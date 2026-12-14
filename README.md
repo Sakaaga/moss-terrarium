@@ -21,7 +21,7 @@ Tsukuttaのマイページで、このアプリの「許可サイト」に公開
 ## クラウド保存（自前）のセットアップ
 作品のクラウド保存は、専用のWorker（`server/api-worker.js`）とD1を使います。ログインはTsukuttaのトークンで確認します。サイト本体（静的アセットのWorker）とは別のWorkerで、同じリポジトリからGitHub連携でデプロイします。
 
-1. **D1を作る**（ダッシュボード → ストレージとデータベース → D1）。名前は `moss-terrarium`。
+1. **D1を作る**（ダッシュボード → ストレージとデータベース → D1）。名前は `moss-db`。
 2. **テーブルを作る**: そのD1の「コンソール」で次のSQLを実行します。
 ```sql
 CREATE TABLE IF NOT EXISTS projects (

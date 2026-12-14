@@ -6,7 +6,7 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "moss-terrarium"
+      "database_name": "moss-db"
       // すでにD1を作ってある場合は、そのIDをここに追加すると確実につながります：
       // "database_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
     }
