@@ -66,7 +66,11 @@ dialog h2{margin:0 0 8px;font-size:17px;letter-spacing:0;color:var(--ink)}
 #login .tsk-login-btn{padding:6px 12px;font-size:13px;border-radius:10px;min-height:36px}#login .tsk-login-name{max-width:80px}
 @media (max-width:899px){
  .hide-s{display:none}
- #home .bar h1{font-size:16px}
+ #home .bar h1{font-size:16px;margin-right:auto}
+ #home .bar{flex-wrap:wrap}
+ #home .bar button{padding:6px 10px}
+ #login{flex:none}
+ #login .tsk-login-btn{padding:6px 10px;font-size:12px}
  #home main{padding:18px 14px 40px}
  .big{width:100%}
  #cards{grid-template-columns:repeat(2,1fr);gap:10px}
