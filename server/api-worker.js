@@ -1,6 +1,6 @@
 // 作品のクラウド保存API（Cloudflare Worker + D1）。ダッシュボードの「コードを編集」に貼り付けて使います。
 // D1は、このWorkerの「設定 → バインディング」で、変数名 DB として追加します。
-const APP_ID = 'b4e89fc6-75b5-4ce9-84c8-c499ee2a2545'; // Tsukuttaのapp-id
+const APP_ID = '644f0ab3-e908-4c1c-beab-4729baa871b7'; // Tsukuttaのapp-id
 const MAX_BYTES = 300000;   // 1作品あたりの上限
 const MAX_PROJECTS = 100;   // 1ユーザーあたりの作品数の上限
 const ID_RE = /^[a-z0-9]{4,32}$/;
